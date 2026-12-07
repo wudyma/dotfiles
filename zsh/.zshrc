@@ -3,7 +3,7 @@
 # ── PATH ─────────────────────────────────────────────────────────────
 # Zsh's tied path array keeps reloads and nested shells free of duplicates.
 typeset -U path PATH
-path=("$HOME/bin" "$HOME/.local/bin" "$HOME/.bun/bin" "$HOME/.cargo/bin" $path)
+path=("$HOME/bin" "$HOME/.local/bin" $path)
 export PATH
 
 # ── Terminal / truecolor ─────────────────────────────────────────────
