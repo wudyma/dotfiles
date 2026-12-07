@@ -67,7 +67,19 @@ require("tiny-cmdline").setup({
 
 require("lualine").setup({
 	options = {
-		theme = "auto",
+		theme = function()
+			if vim.g.colors_name ~= "github_dark_default" then
+				return "auto"
+			end
+			local theme = vim.deepcopy(require("lualine.themes.github_dark_default"))
+			for _, mode in pairs(theme) do
+				mode.c.bg = "NONE"
+				mode.c.fg = "#8b949e"
+			end
+			return theme
+		end,
+		section_separators = { left = "", right = "" },
+		component_separators = { left = "│", right = "│" },
 		globalstatus = true,
 		disabled_filetypes = { statusline = { "dashboard", "alpha", "ministarter", "snacks_dashboard" } },
 		refresh = {
@@ -97,7 +109,7 @@ require("lualine").setup({
 			{ "filetype", icon_only = true, separator = "", padding = { left = 1, right = 0 } },
 			{
 				lualine_utils.pretty_path({
-					length = 0,
+					length = 3,
 					relative = "cwd",
 					modified_hl = "MatchParen",
 					directory_hl = "",

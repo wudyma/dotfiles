@@ -10,9 +10,10 @@
 
 | Binding | Scope | Description |
 |---------|-------|-------------|
+| `prefix C-t` | — | Send Ctrl-t to the pane (fzf file search or a nested tmux prefix) |
 | `prefix r` | — | Reload config from `~/.config/tmux/tmux.conf` |
 | `prefix o` | — | Open the pane directory with Finder on macOS or xdg-open on Linux |
-| `prefix e` | repeatable | Kill all panes except the active one |
+| `prefix e` | — | Kill all panes except the active one |
 | `C-S-Left` | no prefix | Swap window one position left, then switch to it |
 | `C-S-Right` | no prefix | Swap window one position right, then switch to it |
 
@@ -20,7 +21,7 @@
 
 | Binding | Scope | Description |
 |---------|-------|-------------|
-| `prefix g` | repeatable | Open lazygit in an 80%×80% centered popup |
+| `prefix g` | — | Open lazygit in an 80%×80% centered popup |
 | `prefix y` | repeatable | Open the session-manager popup (configured to run Codex) |
 
 ### tmux-pain-control Plugin
@@ -36,7 +37,7 @@ All require the prefix key.
 | `k` / `C-k` | Select pane up |
 | `l` / `C-l` | Select pane right |
 
-**Pane Resizing (repeatable)**
+**Pane Resizing (repeatable within 300 ms)**
 
 | Binding | Description |
 |---------|-------------|
@@ -63,6 +64,15 @@ All require the prefix key.
 | `<` | repeatable | Swap window one position left |
 | `>` | repeatable | Swap window one position right |
 | `c` | — | New window in current working directory |
+
+## Status line
+
+The left badge shows the session, window and pane. It turns amber while the prefix
+is active and shows `zoom` for a zoomed pane. Window names stay in the centre;
+at 100 columns they also show the active pane’s directory. The right badge shows
+the hostname, with the network probe visible from 90 columns.
+The transparent bar, rounded ends and blue active-window text match Neovim’s
+default GitHub Dark Default status line. Catppuccin Mocha supplies the pane styling.
 
 ## Vi Mode
 

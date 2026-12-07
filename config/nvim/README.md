@@ -29,7 +29,7 @@
 | 切回 GitHub Dark Default | `:colorscheme github_dark_default` |
 | 更改下次启动的主题 | 修改 [plugins/ui.lua](lua/wudyma/plugins/ui.lua) 中的 `vim.cmd.colorscheme(...)` |
 
-Lualine 显示模式、分支、路径、诊断、Git 改动和光标位置。打开多个标签页时，自定义标签栏显示文件名和修改标记；Incline 在窗口角落显示文件名。Snacks 提供搜索和通知，诊断按严重程度排序，插入模式下暂停刷新。颜色字面量通过背景色块预览。
+Lualine 在透明的中段显示文件路径、诊断和 Git 改动，两侧显示模式、分支和光标位置。较深的路径保留首段和末两段。GitHub Dark Default 的蓝色模式标签和圆角分隔符与 tmux 呼应；tmux 负责显示会话、窗口、窗格编号及主机名。打开多个标签页时，自定义标签栏显示文件名和修改标记；Incline 在窗口角落显示文件名。Snacks 提供搜索和通知，诊断按严重程度排序，插入模式下暂停刷新。颜色字面量通过背景色块预览。
 
 ## 日常编辑
 
