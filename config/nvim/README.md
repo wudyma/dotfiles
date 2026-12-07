@@ -57,7 +57,7 @@ Lualine 显示模式、分支、路径、诊断、Git 改动和光标位置。�
 | CSS / SCSS / Less、Tailwind | 启用 cssls 和 Tailwind CSS 语言服务；cssls 忽略空规则警告 |
 | Rust、GLSL | 分别启用 rust-analyzer、glsl_analyzer |
 | Shell、Fish | Conform 分别调用 shfmt 和 fish_indent |
-| Python | Tree-sitter 提供语法解析；当前 LSP 清单未启用 Python 服务器 |
+| Python | Ruff 提供 lint 诊断、快速修复和格式化；ty 提供类型检查、补全、悬浮提示和定义跳转。Mason 安装两个服务器，打开 Python 文件时自动启用 |
 
 Blink 提供补全菜单、LSP 补全和内置片段支持，使用 Enter 预设。Copilot 单独显示行内建议；先通过 `:Copilot auth` 授权，再用 `Ctrl-l` 接受整条、`Alt-l` 接受一个词、`Ctrl-]` 忽略建议。
 

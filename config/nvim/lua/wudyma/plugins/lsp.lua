@@ -3,6 +3,8 @@ require("mason-tool-installer").setup({
 	ensure_installed = {
 		"tree-sitter-cli",
 		"lua-language-server",
+		"ruff",
+		"ty",
 		"prettier",
 		"prettierd",
 		{
@@ -45,6 +47,8 @@ vim.lsp.enable({
 	"eslint",
 	"oxlint",
 	"lua_ls",
+	"ruff",
+	"ty",
 	"cssls",
 	"vtsls",
 	"tailwindcss",
