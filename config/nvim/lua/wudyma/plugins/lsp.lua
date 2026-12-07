@@ -5,7 +5,15 @@ require("mason-tool-installer").setup({
 		"lua-language-server",
 		"prettier",
 		"prettierd",
-		"selene",
+		{
+			"selene",
+			condition = function()
+				local host = vim.uv.os_uname()
+				-- Mason has no Linux ARM64 asset. The Unix installer supplies Selene via Homebrew.
+				local linux_arm64 = host.sysname == "Linux" and (host.machine == "aarch64" or host.machine == "arm64")
+				return not linux_arm64 and vim.fn.executable("selene") == 0
+			end,
+		},
 		"shellcheck",
 		"shfmt",
 		"stylua",

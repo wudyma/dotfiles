@@ -78,7 +78,9 @@ Tree-sitter 负责解析、折叠和适用文件的缩进。配置请求安装 L
 
 在 Linux ARM64、Neovim 0.12.7 上验证了 24 个插件的加载及锁定版本。临时 Lua 项目中，lua_ls 成功附加，Tree-sitter 能解析文件，保存时 StyLua 正常格式化；Oil 能打开目录，Snacks 能搜到样例文件。切换两个主题后，GitHub Dark Default 的活动窗口、非活动窗口和普通浮窗均未设置背景色。
 
-本机 Mason 安装 Selene 时报告当前平台不受支持。编辑器的 PATH 中也未找到 `vscode-css-language-server` 和 `glsl_analyzer`；如需相应功能，CSS 项目可提供本地服务器，GLSL 服务器需在 PATH 中可用。Selene 是 Lua 静态检查工具，Lua 语言服务和 StyLua 格式化已经单独验证。
+Selene 用于手动检查 Lua 代码。Unix 安装脚本通过 Homebrew 安装它；只链接了配置的 Linux ARM64 机器可运行 `brew install selene`。该平台使用 Homebrew 的原生二进制，Mason 跳过该工具。其他平台已有可执行文件时也会复用它。在 Neovim 中运行 `:echo exepath('selene')` 查看路径，编辑 Lua 文件时运行 `:!selene -- %:p:S` 检查已保存的内容。[Homebrew 安装包](https://formulae.brew.sh/formula/selene) · [Mason 平台清单](https://github.com/mason-org/mason-registry/blob/main/packages/selene/package.yaml)
+
+本机编辑器的 PATH 中仍缺少 `vscode-css-language-server` 和 `glsl_analyzer`；如需相应功能，CSS 项目可提供本地服务器，GLSL 服务器需在 PATH 中可用。
 
 ## Git 操作
 
