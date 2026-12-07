@@ -1,6 +1,7 @@
 fish
 git
 neovim
+tree-sitter-cli
 tmux
 zsh
 lazygit

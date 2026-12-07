@@ -51,7 +51,7 @@ Both `uv` and `bun` are currently installed. If either is missing at runtime:
   zsh/              # Shell config (symlinked to ~/)
   config/
     ghostty/        # Ghostty terminal config
-    nvim/           # Neovim (LazyVim)
+    nvim/           # Neovim (wudyma, vim.pack)
     tmux/           # tmux + TPM plugins
     zed/            # Zed editor config
     starship.toml   # Starship prompt

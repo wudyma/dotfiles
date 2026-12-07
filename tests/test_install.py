@@ -66,6 +66,7 @@ class InstallerTests(unittest.TestCase):
         self.run_install("--links-only")
         self.run_install("--links-only")
         self.assertEqual((self.user_dir / ".config/fish").resolve(), self.repo / "config/fish")
+        self.assertEqual((self.user_dir / ".config/nvim").resolve(), self.repo / "config/nvim")
         self.assertEqual(local.read_text(), "personal settings\n")
         self.assertEqual(list(self.user_dir.rglob("*.bak*")), [])
         self.assertEqual((self.user_dir / ".ssh/sockets").stat().st_mode & 0o777, 0o700)

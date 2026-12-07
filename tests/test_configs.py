@@ -22,7 +22,7 @@ class ConfigTests(unittest.TestCase):
 
     def test_json_configs(self):
         # Zed intentionally uses JSON with comments and trailing commas.
-        paths = [REPO / 'claude/settings.json', REPO / 'config/nvim/lazy-lock.json',
+        paths = [REPO / 'claude/settings.json',
                  REPO / 'config/fish/vendor/manifest.json',
                  REPO / 'config/windows_terminal/settings.json']
         for path in paths:
@@ -141,18 +141,3 @@ class ConfigTests(unittest.TestCase):
                 self.assertEqual(result.stdout.strip(), 'tmux-256color')
             finally:
                 run('kill-server')
-
-    @unittest.skipUnless(shutil.which('nvim'), 'Neovim is not installed')
-    def test_neovim_latex_server_restart_and_browser(self):
-        with tempfile.TemporaryDirectory(prefix='dotfiles-nvim-') as temporary:
-            env = dict(os.environ, HOME=temporary, XDG_CONFIG_HOME=temporary,
-                       XDG_DATA_HOME=temporary, XDG_STATE_HOME=temporary,
-                       XDG_CACHE_HOME=temporary, DOTFILES_LUA_ROOT=str(REPO / 'config/nvim'))
-            for name in ('SSH_CONNECTION', 'SSH_CLIENT', 'SSH_TTY'):
-                env.pop(name, None)
-            result = subprocess.run(
-                ['nvim', '--headless', '-u', 'NONE', '-i', 'NONE', '-n',
-                 '-l', str(REPO / 'tests/test_nvim.lua')],
-                env=env, capture_output=True, text=True, timeout=20,
-            )
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

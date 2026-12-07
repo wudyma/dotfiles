@@ -21,18 +21,12 @@ class VendorTests(unittest.TestCase):
                 self.assertEqual(hashlib.sha256((root / name / file).read_bytes()).hexdigest(), expected, file)
             self.assertTrue(any(file.lower().startswith('license') for file in plugin['files']))
 
-    def test_lockfile_is_not_ignored(self):
+    def test_default_neovim_lockfile_is_local(self):
         result = subprocess.run(
-            ['git', 'check-ignore', '--no-index', 'config/nvim/lazy-lock.json'],
+            ['git', 'check-ignore', '--no-index', 'config/nvim/nvim-pack-lock.json'],
             cwd=REPO, capture_output=True, text=True,
         )
-        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-
-    def test_neovim_lockfile_has_pinned_commits(self):
-        lock = json.loads((REPO / 'config/nvim/lazy-lock.json').read_text())
-        self.assertIn('LazyVim', lock)
-        for plugin in lock.values():
-            self.assertRegex(plugin['commit'], r'^[0-9a-f]{40}$')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 class ShellTests(unittest.TestCase):

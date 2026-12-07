@@ -62,7 +62,7 @@ errors stop setup immediately. A dry run performs no downloads or config writes.
 | `config/fish/` | Shared shell config, platform environment, custom bindings |
 | `config/fish/vendor/` | Complete pinned fzf.fish and bass sources, licenses, integrity manifest |
 | `zsh/` | Login environment and interactive fallback shell configuration |
-| `config/nvim/` | LazyVim configuration and tracked `lazy-lock.json` |
+| `config/nvim/` | wudyma’s Neovim 0.12+ configuration using the built-in `vim.pack` |
 | `config/tmux/` | tmux configuration; generated TPM checkouts are ignored |
 | `config/{ghostty,zed,yazi,bat,eza}/` | Application configuration |
 | `config/starship.toml` | Shared Starship prompt |
@@ -168,15 +168,11 @@ by the installer. Adapt those settings before using Claude on a new machine.
 
 ## Applications
 
-- **Neovim:** LazyVim with Python, TypeScript, Tailwind, and LaTeX configuration;
-  oxlint/oxfmt for JS/TS and ty/ruff for Python. The tracked lockfile records the
-  existing plugin revisions. Language servers and parsers remain separate downloads.
-  Telescope handles both standard LazyVim picker mappings and custom mappings.
-  Tailwind recognizes `cn`/`cva`/`cx`/`clsx` through `classFunctions`. Clipboard
-  setup follows LazyVim's local/SSH defaults, including OSC 52 over SSH.
-  Start LaTeX preview with `:LatexPreviewStart` or `<leader>lv`; optional automatic
-  startup is enabled with `vim.g.latex_preview_auto_start = true` in Neovim options.
-  Exiting Neovim stops only a preview process owned by that editor instance.
+- **Neovim:** Plain `nvim` loads wudyma’s configuration, based on [craftzdog/dotfiles at `e726259`](https://github.com/craftzdog/dotfiles/tree/e7262598454b7e6d66c9d07276b5aaf8cab01588/dot_config/nvim).
+  It uses transparent GitHub Dark Default, the Snacks picker, Oil, Blink completion, and native LSP.
+  See the [中文 Neovim 配置说明](config/nvim/README.md) for keymaps, themes, language tools, and configuration files.
+  Use Neovim 0.12+ and Git. The picker uses ripgrep and fd, and parser installation
+  uses the tree-sitter CLI and a C compiler.
 - **tmux:** `Ctrl-t` prefix, Catppuccin Mocha theme, `prefix + g` for lazygit,
   `prefix + y` for the Claude session-manager popup, and `prefix + r` to reload.
   Starting tmux does not download TPM or plugins.
@@ -188,17 +184,17 @@ by the installer. Adapt those settings before using Claude on a new machine.
   Yazi uses the current `[mgr]` table and `%s` opener arguments (Yazi 26+),
   preserving default file-opening rules and supporting Neovim on Unix and Windows.
   Run `ya pkg install` after linking to install its locked Catppuccin flavor.
-  Ghostty preserves the configured block cursor at the prompt. Zed uses the same
-  ty/Ruff Python toolchain as Neovim and organizes imports before Ruff formatting.
+  Ghostty preserves the configured block cursor at the prompt. Zed uses the
+  ty/Ruff Python toolchain and organizes imports before Ruff formatting.
 - **Fonts:** Maple Mono NF CN, with a JetBrains Mono fallback in the installer.
 
 Starship shows the hostname over SSH, the commit hash for detached HEAD, and
 active Git merge/rebase state. Its existing palette and prompt layout are retained.
 
 After full setup, restart your terminal. In tmux, press `prefix + I` to install
-plugins explicitly. In Neovim, use `:Lazy restore` to return installed plugins to
-tracked revisions; use `:Lazy sync` when intentionally updating and review the
-resulting lockfile diff.
+plugins explicitly. On first launch, Neovim installs plugins with `vim.pack`
+and records their revisions in a local `nvim-pack-lock.json`. To review
+plugin updates, run `:lua vim.pack.update()`.
 
 ## Maintenance and validation
 
@@ -211,8 +207,7 @@ python3 install/update-fish-vendor.py fzf FULL_40_CHARACTER_COMMIT
 python3 -m unittest discover -s tests -v
 ```
 
-Commit the updated source, license, and manifest together. Neovim's lockfile is
-tracked; inspect and commit its changes after intentional plugin updates. Oh My
+Commit the updated source, license, and manifest together. Oh My
 Zsh, its extra plugins, and TPM use pinned revisions on fresh installation (see
 `install_plugins` in the Unix installer); existing installations are never reset.
 Homebrew/winget manifests select packages, not exact binary versions.
@@ -237,12 +232,11 @@ remote/detached/merging prompts, and load and reload an isolated tmux server
 without plugins. They do not install packages
 or change the default shell.
 
-CI checks that the Neovim lockfile is actually tracked. Actions are pinned to
+Actions are pinned to
 release commit SHAs and maintained by Dependabot. Platform jobs finish
 independently so one failure does not hide results from another OS. New pushes
 cancel older runs for the same ref; each job has a time limit.
 
-Plugin update checks are explicit: use `:Lazy check`/`:Lazy update` in Neovim.
 Windows batch/cmd files use CRLF on checkout; other text files use LF.
 
 See [the repository review](docs/repository-review.md) for completed changes and

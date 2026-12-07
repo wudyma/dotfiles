@@ -1,7 +1,7 @@
 local keymap = vim.keymap
 local opts = { noremap = true, silent = true }
 
--- Do things without affecting the registers
+-- Do things without updating the registers
 keymap.set("n", "x", '"_x')
 keymap.set("n", "<Leader>p", '"0p')
 keymap.set("n", "<Leader>P", '"0P')
@@ -25,9 +25,6 @@ keymap.set("n", "dw", 'vb"_d')
 -- Select all
 keymap.set("n", "<C-a>", "gg<S-v>G")
 
--- Save with root permission (not working for now)
---vim.api.nvim_create_user_command('W', 'w !sudo tee > /dev/null %', {})
-
 -- Disable continuations
 keymap.set("n", "<Leader>o", "o<Esc>^Da", opts)
 keymap.set("n", "<Leader>O", "O<Esc>^Da", opts)
@@ -36,9 +33,9 @@ keymap.set("n", "<Leader>O", "O<Esc>^Da", opts)
 keymap.set("n", "<C-m>", "<C-i>", opts)
 
 -- New tab
-keymap.set("n", "te", ":tabedit")
-keymap.set("n", "<tab>", ":tabnext<Return>", opts)
-keymap.set("n", "<s-tab>", ":tabprev<Return>", opts)
+keymap.set("n", "te", ":tabedit<CR>")
+keymap.set("n", "<tab>", ":tabnext<CR>", opts)
+keymap.set("n", "<s-tab>", ":tabprev<CR>", opts)
 -- Split window
 keymap.set("n", "ss", ":split<Return>", opts)
 keymap.set("n", "sv", ":vsplit<Return>", opts)
@@ -48,13 +45,26 @@ keymap.set("n", "sk", "<C-w>k")
 keymap.set("n", "sj", "<C-w>j")
 keymap.set("n", "sl", "<C-w>l")
 
--- Resize window
-keymap.set("n", "<C-w><left>", "<C-w><")
-keymap.set("n", "<C-w><right>", "<C-w>>")
-keymap.set("n", "<C-w><up>", "<C-w>+")
-keymap.set("n", "<C-w><down>", "<C-w>-")
+-- Toggle inlay hints
+keymap.set("n", "<leader>i", function()
+	-- require("wudyma.lsp").toggleInlayHints()
+end)
 
--- Diagnostics
-keymap.set("n", "<C-j>", function()
-	vim.diagnostic.jump({ count = 1, float = true })
-end, opts)
+-- Yank current file path
+keymap.set("n", "<leader>yf", function()
+	require("wudyma.utils.editor").yank_relative_path_with_line()
+end, { desc = "Yank relative path with line number" })
+
+keymap.set("n", "<leader>yp", function()
+	require("wudyma.utils.editor").yank_absolute_path_with_line()
+end, { desc = "Yank absolute path with line number" })
+
+keymap.set("v", "<leader>cc", ":<C-u>lua require('wudyma.utils.editor').copy_as_codeblock()<CR>")
+
+keymap.set("n", "<leader>j", function()
+	require("wudyma.utils.editor").open_package_json()
+end, { desc = "Open package.json in floating window" })
+
+keymap.set("n", "<leader>bd", function()
+	require("wudyma.utils.editor").delete_hidden_buffers()
+end, { desc = "Delete hidden buffers" })

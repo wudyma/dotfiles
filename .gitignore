@@ -10,8 +10,8 @@ copilot.fish
 config/fish/functions/_*
 config/fish/fish_variables
 config/tmux/plugins
-config/nvim/lazyvim.json
-config/nvim/lazy-lock.json
+config/nvim/nvim-pack-lock.json
+config/nvim/lua/wudyma/plugins/local.lua
 config/zed/.tmp*
 config/zed/embeddings
 config/zed/prompts
