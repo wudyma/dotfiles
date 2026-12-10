@@ -4,7 +4,7 @@
     Install dotfiles and dependencies on Windows.
 .DESCRIPTION
     Installs all required tools (neovim, lazygit, eza, git, etc.) via winget,
-    then symlinks dotfiles into the appropriate locations.
+    then applies the chezmoi source tree.
 .NOTES
     Run this script from an elevated PowerShell session, then re-run as normal
     user if you see permission errors on symlinks.
@@ -36,59 +36,6 @@ function Register-Failure($message) {
     Write-Warn $message
 }
 
-function Get-ExistingItem($path) {
-    # Get-Item sees dangling symlinks as well as files, directories and junctions.
-    Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
-}
-
-function Backup-Existing($dst) {
-    if ($null -eq (Get-ExistingItem $dst)) { return }
-    $backup = "${dst}.bak"
-    $suffix = 0
-    while ($null -ne (Get-ExistingItem $backup)) {
-        $suffix++
-        $backup = "${dst}.bak.$suffix"
-    }
-    Write-Warn "$dst exists, backing up to $backup"
-    if (-not $DryRun) {
-        # Rename within the same parent; never traverse directory links/junctions.
-        Rename-Item -LiteralPath $dst -NewName (Split-Path $backup -Leaf)
-    }
-}
-
-function Symlink-File($src, $dst) {
-    if (-not (Test-Path -LiteralPath $src)) { throw "Missing symlink source: $src" }
-    $item = Get-ExistingItem $dst
-    if ($null -ne $item -and $item.LinkType -eq "SymbolicLink") {
-        $target = $item.ResolveLinkTarget($true)
-        if ($null -ne $target -and $target.FullName -eq (Get-Item -LiteralPath $src).FullName) {
-            Write-Info "already linked: $dst"
-            return
-        }
-    }
-    Backup-Existing $dst
-    if ($DryRun) { Write-Info "[dry-run] link $src → $dst"; return }
-    $parent = Split-Path $dst -Parent
-    New-Item -ItemType Directory -Path $parent -Force | Out-Null
-    New-Item -ItemType SymbolicLink -Path $dst -Target $src | Out-Null
-    Write-Ok
-}
-
-function Copy-Config($src, $dst) {
-    if (-not (Test-Path -LiteralPath $src -PathType Leaf)) { throw "Missing copy source: $src" }
-    $item = Get-ExistingItem $dst
-    if ($null -ne $item -and -not $item.PSIsContainer -and -not $item.LinkType -and
-        (Get-FileHash -LiteralPath $src).Hash -eq (Get-FileHash -LiteralPath $dst).Hash) {
-        Write-Info "already copied: $dst"
-        return
-    }
-    Backup-Existing $dst
-    if ($DryRun) { Write-Info "[dry-run] copy $src → $dst"; return }
-    New-Item -ItemType Directory -Path (Split-Path $dst -Parent) -Force | Out-Null
-    Copy-Item -LiteralPath $src -Destination $dst
-    Write-Ok
-}
-
 # ─── ensure winget ───────────────────────────────────────────────────────────
 function Assert-Winget {
     if (Get-Command winget -ErrorAction SilentlyContinue) {
@@ -105,6 +52,7 @@ function Install-Packages {
     Write-Header "Installing packages via winget"
 
     $packages = @(
+        @{ id = "twpayne.chezmoi"; name = "chezmoi" }
         # Development
         @{ id = "Git.Git"; name = "git" }
         @{ id = "GitHub.cli"; name = "gh" }
@@ -282,64 +230,10 @@ function Install-NerdFont {
     }
 }
 
-# ─── symlink dotfiles ────────────────────────────────────────────────────────
-function Link-Dotfiles {
-    Write-Header "Linking dotfiles"
-
-    $userHome = $env:USERPROFILE
-
-    # Git config — copy (git on Windows sometimes has trouble with symlinks)
-    $gitSrc = Join-Path $DotfilesDir ".gitconfig"
-    $gitDst = Join-Path $userHome ".gitconfig"
-    Copy-Config $gitSrc $gitDst
-
-    # SSH config
-    $sshSrc = Join-Path $DotfilesDir "ssh\config"
-    $sshDst = Join-Path $userHome ".ssh\config"
-    Symlink-File $sshSrc $sshDst
-
-    if (-not $DryRun) {
-        New-Item -ItemType Directory -Path (Join-Path $userHome ".ssh/config.d") -Force | Out-Null
-    }
-
-    # Claude config files only; credentials and local state remain separate.
-    Symlink-File (Join-Path $DotfilesDir "claude/settings.json") (Join-Path $userHome ".claude/settings.json")
-    Symlink-File (Join-Path $DotfilesDir "claude/CLAUDE.md") (Join-Path $userHome ".claude/CLAUDE.md")
-
-    # PowerShell profile
-    $pwshProfileDst = Join-Path $userHome "Documents\PowerShell\Microsoft.PowerShell_profile.ps1"
-    $pwshProfileSrc = Join-Path $DotfilesDir "config\powershell\Microsoft.PowerShell_profile.ps1"
-    Symlink-File $pwshProfileSrc $pwshProfileDst
-
-    # Neovim (AppData\Local\nvim on Windows)
-    $nvimSrc  = Join-Path $DotfilesDir "config\nvim"
-    $nvimDst  = Join-Path $userHome "AppData\Local\nvim"
-    Symlink-File $nvimSrc $nvimDst
-
-    # Zed
-    $zedSrc = Join-Path $DotfilesDir "config\zed"
-    $zedDst = Join-Path $userHome ".config\zed"
-    Symlink-File $zedSrc $zedDst
-
-    # Starship
-    $starshipSrc = Join-Path $DotfilesDir "config\starship.toml"
-    $starshipDst = Join-Path $userHome ".config\starship.toml"
-    Symlink-File $starshipSrc $starshipDst
-
-    # Windows Terminal (copy to LocalState, not symlink — Terminal expects it there)
-    $wtSrc = Join-Path $DotfilesDir "config\windows_terminal\settings.json"
-    $wtDst = Join-Path $userHome "AppData\Local\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"
-    if (Test-Path (Split-Path $wtDst -Parent)) {
-        Write-Step "copying Windows Terminal settings"
-        Copy-Config $wtSrc $wtDst
-    } else {
-        Write-Info "Windows Terminal package dir not found; skipping settings.json"
-    }
-
-    # Yazi file manager
-    $yaziSrc = Join-Path $DotfilesDir "config\yazi"
-    $yaziDst = Join-Path $userHome "AppData\Roaming\yazi\config"
-    Symlink-File $yaziSrc $yaziDst
+function Install-Dotfiles {
+    if ($DryRun) { Write-Info "[dry-run] chezmoi --source $DotfilesDir apply"; return }
+    & chezmoi --source $DotfilesDir --less-interactive apply
+    if ($LASTEXITCODE -ne 0) { throw "chezmoi apply failed" }
 }
 
 # ─── post-install ────────────────────────────────────────────────────────────
@@ -372,7 +266,7 @@ function Main {
         Install-RecommendedTools
         Install-NerdFont
     }
-    Link-Dotfiles
+    Install-Dotfiles
     Write-PostInstall
 }
 

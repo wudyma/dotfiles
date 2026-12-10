@@ -1,0 +1,30 @@
+{{ if eq .chezmoi.os "windows" }}
+.zprofile
+.zshrc*
+.config/fish
+.config/tmux
+.config/ghostty
+.config/bat
+.config/eza
+.config/yazi
+.config/zed
+{{ else }}
+AppData
+Documents
+{{ end }}
+
+.DS_Store
+**/.DS_Store
+**/__pycache__
+.claude/*.local.json
+.config/fish/config-local.fish
+.config/fish/fish_variables
+.config/fish/functions/_*
+.config/tmux/plugins
+.config/nvim/*lock.json
+.config/nvim/lazyvim.json
+.config/nvim/lua/wudyma/plugins/local.lua
+.config/zed/.tmp*
+.config/zed/embeddings
+.config/zed/prompts
+.config/yazi/flavors

@@ -15,16 +15,16 @@ REPO = Path(__file__).resolve().parents[1]
 
 class ConfigTests(unittest.TestCase):
     def test_toml_configs(self):
-        for path in (REPO / 'config').rglob('*.toml'):
+        for path in (REPO / 'home/dot_config').rglob('*.toml'):
             with self.subTest(path=str(path.relative_to(REPO))):
                 with path.open('rb') as stream:
                     tomllib.load(stream)
 
     def test_json_configs(self):
         # Zed intentionally uses JSON with comments and trailing commas.
-        paths = [REPO / 'claude/settings.json',
-                 REPO / 'config/fish/vendor/manifest.json',
-                 REPO / 'config/windows_terminal/settings.json']
+        paths = [REPO / 'home/private_dot_claude/settings.json',
+                 REPO / 'home/dot_config/fish/vendor/manifest.json',
+                 REPO / 'home/AppData/Local/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json']
         for path in paths:
             with self.subTest(path=str(path.relative_to(REPO))):
                 json.loads(path.read_text(encoding='utf-8'))
@@ -38,7 +38,7 @@ class ConfigTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('oxfmt'), 'oxfmt is not installed')
     def test_zed_jsonc_syntax_and_format(self):
-        result = subprocess.run(['oxfmt', '--check', 'config/zed/settings.json'], cwd=REPO,
+        result = subprocess.run(['oxfmt', '--check', 'home/dot_config/zed/settings.json'], cwd=REPO,
                                 capture_output=True, text=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
@@ -50,8 +50,8 @@ class ConfigTests(unittest.TestCase):
             sample.write_text('example\n')
             env = dict(os.environ, HOME=temporary, XDG_CONFIG_HOME=str(root / 'config'),
                        XDG_CACHE_HOME=str(root / 'cache'),
-                       BAT_CONFIG_PATH=str(REPO / 'config/bat/config'),
-                       EZA_CONFIG_DIR=str(REPO / 'config/eza'))
+                       BAT_CONFIG_PATH=str(REPO / 'home/dot_config/bat/config'),
+                       EZA_CONFIG_DIR=str(REPO / 'home/dot_config/eza'))
             for command in (
                 ['bat', '--paging=never', '--color=never', str(sample)],
                 ['eza', '--color=never', '--icons=auto', str(root)],
@@ -68,7 +68,7 @@ class ConfigTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='dotfiles-prompt-') as temporary:
             root = Path(temporary)
             env = dict(os.environ, HOME=temporary, XDG_CACHE_HOME=str(root / 'cache'),
-                       STARSHIP_CONFIG=str(REPO / 'config/starship.toml'),
+                       STARSHIP_CONFIG=str(REPO / 'home/dot_config/starship.toml'),
                        GIT_CONFIG_GLOBAL='/dev/null', GIT_CONFIG_NOSYSTEM='1',
                        SSH_CONNECTION='127.0.0.1 12345 127.0.0.1 22', TERM='xterm-256color')
 
@@ -98,7 +98,7 @@ class ConfigTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='dotfiles-nvim-') as temporary:
             env = dict(os.environ, HOME=temporary, XDG_CONFIG_HOME=temporary,
                        XDG_DATA_HOME=temporary, XDG_STATE_HOME=temporary,
-                       XDG_CACHE_HOME=temporary, DOTFILES_LUA_ROOT=str(REPO / 'config/nvim'))
+                       XDG_CACHE_HOME=temporary, DOTFILES_LUA_ROOT=str(REPO / 'home/dot_config/nvim'))
             result = subprocess.run(
                 ['nvim', '--headless', '-u', 'NONE', '-i', 'NONE', '-n',
                  '-c', 'lua for _, p in ipairs(vim.fn.glob(vim.env.DOTFILES_LUA_ROOT '
@@ -116,7 +116,7 @@ class ConfigTests(unittest.TestCase):
             config = root / '.config/tmux'
             config.mkdir(parents=True)
             for name in ('tmux.conf', 'macos.conf'):
-                shutil.copyfile(REPO / 'config/tmux' / name, config / name)
+                shutil.copyfile(REPO / 'home/dot_config/tmux' / name, config / name)
             env = dict(os.environ, HOME=temporary, SHELL='/bin/sh')
             env.pop('TMUX', None)
             command = ['tmux', '-S', str(root / 'socket')]

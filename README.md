@@ -1,76 +1,82 @@
 # dotfiles
 
-Personal Fish, Zsh, terminal, editor, and development-tool configuration. This is a
-regular Git checkout at `~/.dotfiles`; installers link individual files and config
-directories into place. Fish is the primary shell and Zsh is the fallback.
+chezmoi deploys the files in `home/` into the user profile. Fish is the primary
+shell and Zsh is the fallback. The installers handle packages, fonts, and plugins.
 
 ## Install
 
-macOS and Linux:
+### Deploy the configs with chezmoi
 
-```bash
+On a new machine with chezmoi installed, initialize from the published repository,
+preview the changes, then apply them. [chezmoi quick start](https://www.chezmoi.io/quick-start/#using-chezmoi-across-multiple-machines)
+
+```sh
+chezmoi init https://github.com/mazhengcn/dotfiles.git
+chezmoi diff
+chezmoi apply -v
+```
+
+### Install tools, plugins, and configs together
+
+For a fresh macOS or Linux account:
+
+```sh
 git clone https://github.com/mazhengcn/dotfiles.git ~/.dotfiles
 cd ~/.dotfiles
 ./install/install.sh --dry-run
 ./install/install.sh
 ```
 
-The full Unix installer bootstraps Homebrew, installs CLI dependencies and fonts,
-links configurations, installs Oh My Zsh and TPM, and sets Fish as the default
-shell. On macOS it also installs Ghostty and Zed as Homebrew casks. On Linux,
-install those GUI applications using their supported distribution packages.
+Full setup installs chezmoi through Homebrew, applies the configs, installs shell
+and tmux plugins, and sets Fish as the default shell. With chezmoi already
+installed, use `./install/install.sh --links-only` for configuration only.
+Use `--plugins-only` for plugins. Both modes support `--dry-run`.
 
-Use individual setup modes when dependencies are already installed:
+On Windows, clone the repo and run `.\install\install.ps1` from PowerShell 7.2+.
+It installs chezmoi through winget. Use `-DryRun` for a preview, `-LinksOnly`
+for configuration, or `-NoFonts` to skip fonts. Enable Developer Mode or use a
+shell with symlink privileges for the Neovim directory link.
 
-```bash
-./install/install.sh --links-only --dry-run
-./install/install.sh --links-only
-./install/install.sh --plugins-only
+### Existing installations
+
+Before upgrading a checkout that supplies live symlinks, back up their resolved
+contents, including application-generated files and local overrides. Move those
+links aside before applying. Restore any local-only files into the deployed
+directories. On subsequent runs, the installers ask before overwriting conflicts.
+
+### Everyday use
+
+For a checkout at `~/.dotfiles`, set `sourceDir = "~/.dotfiles"` in the local
+chezmoi configuration. Alternatively, pass `--source ~/.dotfiles` on each command.
+Review and apply changes with:
+
+```sh
+chezmoi edit ~/.config/bat/config
+chezmoi diff
+chezmoi apply
+chezmoi verify
 ```
 
-`--links-only` sets up configuration links without installing tools or changing
-shells. `--plugins-only` bootstraps Oh My Zsh, its two extra plugins, and TPM;
-existing checkouts are preserved. Both modes accept `--dry-run`. Unknown or
-conflicting options fail before changes.
-
-Windows, from PowerShell 7.2+:
-
-```powershell
-git clone https://github.com/mazhengcn/dotfiles.git $env:USERPROFILE\.dotfiles
-cd $env:USERPROFILE\.dotfiles
-.\install\install.ps1 -DryRun
-.\install\install.ps1
-# Or link configurations only:
-.\install\install.ps1 -LinksOnly
-```
-
-Windows uses winget and requires permission to create symbolic links (Developer
-Mode or an elevated shell). `-NoFonts` skips font installation. Git and Windows
-Terminal settings are copied; the other supported configs are linked.
-
-Both installers preserve conflicting configuration files and links under unused
-names: `.bak`, `.bak.1`, and so on. Correct links and identical Windows copies are
-kept. To restore a backup, remove the installed link/file and move the desired
-backup back to its original path. Keep this checkout in place while links use it.
-Package failures produce a nonzero final result listing failed operations; fatal
-errors stop setup immediately. A dry run performs no downloads or config writes.
+If an application edits a managed file directly, inspect the change and use
+`chezmoi re-add <path>` to save it back to the source. Commit source changes
+with Git.
 
 ## Layout
 
-| Path | Purpose |
-| --- | --- |
-| `config/fish/` | Shared shell config, platform environment, custom bindings |
-| `config/fish/vendor/` | Complete pinned fzf.fish and bass sources, licenses, integrity manifest |
-| `zsh/` | Login environment and interactive fallback shell configuration |
-| `config/nvim/` | wudyma’s Neovim 0.12+ configuration using the built-in `vim.pack` |
-| `config/tmux/` | tmux configuration; generated TPM checkouts are ignored |
-| `config/{ghostty,zed,yazi,bat,eza}/` | Application configuration |
-| `config/starship.toml` | Shared Starship prompt |
-| `config/powershell/`, `config/windows_terminal/` | Windows shell and terminal |
-| `claude/` | Personal Claude settings and instructions |
-| `ssh/config`, `ssh/examples/` | Shared SSH defaults and optional proxy example |
-| `install/packages/` | Shared Homebrew formulae and macOS-only casks |
-| `tests/` | Isolated installer, shell, and vendored-source regression tests |
+`.chezmoiroot` selects `home/` as the source state. For example,
+`home/dot_gitconfig` deploys to `~/.gitconfig`. This keeps the installers,
+tests, and documentation outside the deployed tree as the repository grows.
+[chezmoi source directory guide](https://www.chezmoi.io/user-guide/advanced/customize-your-source-directory/#use-a-subdirectory-of-your-dotfiles-repo-as-the-root-of-the-source-state)
+
+| Path | Contents |
+|---|---|
+| `home/dot_config/` | Fish, Neovim, tmux, Starship, Ghostty, Zed, Yazi, bat and eza |
+| `home/dot_z*`, `home/create_dot_zshrc.local` | Zsh startup files and the initial local override |
+| `home/dot_gitconfig`, `home/private_dot_claude/` | Git configuration and Claude settings |
+| `home/AppData/`, `home/Documents/` | Windows app paths and PowerShell profile |
+| `home/.chezmoiignore` | Platform selection and unmanaged local state |
+| `install/` | Platform bootstraps, package lists and Fish vendor tooling |
+| `tests/` | Installer, shell and application checks |
 
 ## Shell behavior
 
@@ -107,24 +113,13 @@ Long listings show icons only when writing to a terminal.
 
 ## Machine-local settings
 
-Fish loads `~/.config/fish/config-local.fish`; Zsh loads `~/.zshrc.local`. Both are
-ignored by Git. The Unix installer creates the Zsh local file only if absent.
-For Fish, copy `config/fish/config-local.fish.example` to `config-local.fish` in
-the same directory, then enable settings appropriate for that machine.
-
-SSH loads `~/.ssh/config.d/*` before shared defaults. Proxy settings are optional:
-copy `ssh/examples/github-proxy.conf` there only if you use that local proxy, and
-install the `connect` executable separately (`brew install connect`). Shared
-configuration does not force a proxy. It enables connection multiplexing,
-keepalives, and hashed known-host entries, leaving compression and algorithm
-selection to OpenSSH defaults. Unix setup creates `~/.ssh/sockets` with mode 700.
-Multiplexed connections use `%C` to keep socket paths short for long hostnames
-and jump hosts; enable compression per host when needed.
-Windows OpenSSH does not provide Unix-style multiplexing; its client determines
-which shared options are supported.
+Fish loads `~/.config/fish/config-local.fish`. Copy the adjacent
+`config-local.fish.example` to that path to add machine-specific settings.
+chezmoi seeds `~/.zshrc.local` on first use and preserves existing contents.
+SSH keys, host definitions and known hosts remain local to each machine.
 
 Git uses `Zheng Ma <zhengma@sjtu.edu.cn>`, stores `ghq` repositories in `~/repos`,
-and rewrites GitHub, Gist, and GitLab HTTPS Git URLs to SSH. Git operations and
+and reads local overrides from `~/.gitconfig.local`. Git operations and
 aliases do not depend on `gh`. Commits are signed with SSH using
 `~/.ssh/id_ed25519.pub`; the corresponding private key must be available locally
 or through `ssh-agent`. On a new machine, set up that key before committing.
@@ -160,7 +155,7 @@ signature verification, maintain a trusted signers file outside this repository
 optional CLI tool, without a configured pager. Review `.gitconfig` before reusing
 this repo under another identity.
 
-Both installers link `claude/settings.json` and `claude/CLAUDE.md` individually,
+chezmoi deploys `~/.claude/settings.json` and `~/.claude/CLAUDE.md` individually,
 preserving other files in `~/.claude`. These are personal settings: they expect
 `~/.claude/api-key.sh`, a configured API provider, Starship's statusline support,
 and the tmux Claude session-manager plugin for hooks. Credentials are not supplied
@@ -170,7 +165,7 @@ by the installer. Adapt those settings before using Claude on a new machine.
 
 - **Neovim:** Plain `nvim` loads wudyma’s configuration, based on [craftzdog/dotfiles at `e726259`](https://github.com/craftzdog/dotfiles/tree/e7262598454b7e6d66c9d07276b5aaf8cab01588/dot_config/nvim).
   It uses transparent GitHub Dark Default, the Snacks picker, Oil, Blink completion, and native LSP.
-  See the [中文 Neovim 配置说明](config/nvim/README.md) for keymaps, themes, language tools, and configuration files.
+  See the [中文 Neovim 配置说明](home/dot_config/nvim/README.md) for keymaps, themes, language tools, and configuration files.
   Use Neovim 0.12+ and Git. The picker uses ripgrep and fd, and parser installation
   uses the tree-sitter CLI and a C compiler.
 - **tmux:** `Ctrl-t` prefix, Catppuccin Mocha theme, `prefix + g` for lazygit,
@@ -183,7 +178,7 @@ by the installer. Adapt those settings before using Claude on a new machine.
   Ghostty uses the supported `config.ghostty` filename (Ghostty 1.2.3+).
   Yazi uses the current `[mgr]` table and `%s` opener arguments (Yazi 26+),
   preserving default file-opening rules and supporting Neovim on Unix and Windows.
-  Run `ya pkg install` after linking to install its locked Catppuccin flavor.
+  Run `ya pkg install` after applying to install its locked Catppuccin flavor.
   Ghostty preserves the configured block cursor at the prompt. Zed uses the
   ty/Ruff Python toolchain and organizes imports before Ruff formatting.
 - **Fonts:** Maple Mono NF CN, with a JetBrains Mono fallback in the installer.
@@ -217,25 +212,17 @@ Run checks locally:
 ```bash
 bash -n install/install.sh
 shellcheck install/install.sh
-actionlint
 python3 -m unittest discover -s tests -v
 pwsh -NoProfile -File tests/test_windows.ps1
 ```
 
 Use Python 3.11+; install Fish 4+, Zsh, tmux, Neovim, Starship, bat, eza, and
 oxfmt to run all smoke tests.
-Tests for unavailable applications are reported as skipped. CI provides Python
-3.14 and all required applications on macOS/Linux, lints the workflow and Bash
-installer on Linux, and runs symlink/junction and profile tests on Windows.
+Install chezmoi for the deployment tests. Checks for unavailable applications are skipped.
 Tests use temporary directories, parse JSON/TOML/JSONC, compile Neovim Lua, render
 remote/detached/merging prompts, and load and reload an isolated tmux server
 without plugins. They do not install packages
 or change the default shell.
-
-Actions are pinned to
-release commit SHAs and maintained by Dependabot. Platform jobs finish
-independently so one failure does not hide results from another OS. New pushes
-cancel older runs for the same ref; each job has a time limit.
 
 Windows batch/cmd files use CRLF on checkout; other text files use LF.
 

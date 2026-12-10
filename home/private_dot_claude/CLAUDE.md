@@ -45,11 +45,11 @@ Both `uv` and `bun` are currently installed. If either is missing at runtime:
 
 ```
 ~/.dotfiles/
-  claude/           # Claude Code config (this directory)
+  home/private_dot_claude/           # Claude Code config (this directory)
     settings.json   # Claude Code settings (Starship native statusline)
     CLAUDE.md       # You are here
-  zsh/              # Shell config (symlinked to ~/)
-  config/
+  home/dot_zshrc    # Deployed to ~/.zshrc by chezmoi
+  home/dot_config/
     ghostty/        # Ghostty terminal config
     nvim/           # Neovim (wudyma, vim.pack)
     tmux/           # tmux + TPM plugins

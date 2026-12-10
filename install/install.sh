@@ -14,7 +14,7 @@ parse_args() {
             --plugins-only) PLUGINS_ONLY=true ;;
             --help|-h)
                 echo "Usage: $0 [--dry-run|-n] [--links-only | --plugins-only]"
-                echo "  --links-only  Link configs without installing tools or changing shells."
+                echo "  --links-only  Apply configs with chezmoi without installing tools or changing shells."
                 echo "  --plugins-only  Install Oh My Zsh, its extra plugins, and TPM."
                 exit 0 ;;
             *) err "Unknown option: $1"; exit 2 ;;
@@ -69,31 +69,6 @@ finish() {
     fi
     if $DRY_RUN; then info "Preview complete; no changes made."
     else info "Requested setup completed successfully."; fi
-}
-
-symlink() {
-    local src="$1" dst="$2" backup suffix
-    if [ ! -e "$src" ]; then
-        err "Missing symlink source: $src"
-        return 1
-    fi
-    if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ]; then
-        info "already linked: $dst"
-        return
-    fi
-    if [ -e "$dst" ] || [ -L "$dst" ]; then
-        backup="${dst}.bak"
-        suffix=0
-        while [ -e "$backup" ] || [ -L "$backup" ]; do
-            suffix=$((suffix + 1))
-            backup="${dst}.bak.$suffix"
-        done
-        warn "$dst exists, backing up → $backup"
-        maybe mv "$dst" "$backup"
-    fi
-    maybe mkdir -p "$(dirname "$dst")"
-    maybe ln -s "$src" "$dst"
-    ok
 }
 
 # ─── Homebrew ────────────────────────────────────────────────────────────────
@@ -291,62 +266,11 @@ install_recommended_tools() {
     done
 }
 
-# ─── symlink dotfiles ────────────────────────────────────────────────────────
-link_dotfiles() {
-    header "Linking dotfiles"
-
-    maybe mkdir -p ~/.config ~/.ssh ~/.ssh/sockets
+apply_dotfiles() {
+    header "Applying dotfiles with chezmoi"
+    maybe chezmoi --source "$DOTFILES_DIR" --less-interactive apply
+    maybe mkdir -p ~/.ssh/config.d ~/.ssh/sockets
     maybe chmod 700 ~/.ssh ~/.ssh/sockets
-
-    # Shell configs — fish (primary)
-    symlink "$DOTFILES_DIR/config/fish"       ~/.config/fish
-
-    # Shell configs — zsh (fallback)
-    symlink "$DOTFILES_DIR/zsh/.zshrc"        ~/.zshrc
-    symlink "$DOTFILES_DIR/zsh/.zprofile"     ~/.zprofile
-
-    # Machine-specific overrides → ~/.zshrc.local (gitignored, sourced by
-    # zsh/.zshrc after the platform template — for proxies, etc.)
-    if [ ! -f ~/.zshrc.local ]; then
-        if $DRY_RUN; then
-            info "[dry-run] would create ~/.zshrc.local from the local-overrides template"
-        else
-            cp "$DOTFILES_DIR/zsh/.zshrc.local.example" ~/.zshrc.local
-            info "$HOME/.zshrc.local created from local-overrides template"
-        fi
-    else
-        info "$HOME/.zshrc.local already exists — keeping your version"
-    fi
-
-    # Claude: link individual files so credentials and local state stay local.
-    symlink "$DOTFILES_DIR/claude/settings.json" ~/.claude/settings.json
-    symlink "$DOTFILES_DIR/claude/CLAUDE.md" ~/.claude/CLAUDE.md
-
-    # Git
-    symlink "$DOTFILES_DIR/.gitconfig"        ~/.gitconfig
-
-    # SSH
-    symlink "$DOTFILES_DIR/ssh/config"        ~/.ssh/config
-    maybe mkdir -p ~/.ssh/config.d
-    if [ -d "$DOTFILES_DIR/ssh/config.d" ]; then
-        local snippet
-        for snippet in "$DOTFILES_DIR/ssh/config.d/"*; do
-            [ -f "$snippet" ] || continue
-            if [ ! -e "$HOME/.ssh/config.d/${snippet##*/}" ] && [ ! -L "$HOME/.ssh/config.d/${snippet##*/}" ]; then
-                maybe cp "$snippet" "$HOME/.ssh/config.d/"
-            fi
-        done
-    fi
-
-    # Application configs
-    symlink "$DOTFILES_DIR/config/nvim"       ~/.config/nvim
-    symlink "$DOTFILES_DIR/config/tmux"       ~/.config/tmux
-    symlink "$DOTFILES_DIR/config/zed"        ~/.config/zed
-    symlink "$DOTFILES_DIR/config/ghostty"    ~/.config/ghostty
-    symlink "$DOTFILES_DIR/config/bat"        ~/.config/bat
-    symlink "$DOTFILES_DIR/config/eza"        ~/.config/eza
-    symlink "$DOTFILES_DIR/config/yazi"       ~/.config/yazi
-    symlink "$DOTFILES_DIR/config/starship.toml" ~/.config/starship.toml
 }
 
 # ─── post-install ────────────────────────────────────────────────────────────
@@ -423,7 +347,7 @@ main() {
     header "Installing dotfiles for $OS ($ARCH)"
 
     if $LINKS_ONLY; then
-        link_dotfiles
+        apply_dotfiles
         finish
         return
     fi
@@ -441,7 +365,7 @@ main() {
     install_extra_tools
     install_nerd_font
     install_recommended_tools
-    link_dotfiles
+    apply_dotfiles
     install_plugins
     post_install
     finish

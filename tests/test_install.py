@@ -18,20 +18,14 @@ class InstallerTests(unittest.TestCase):
         self.user_dir.mkdir()
         self.repo = self.root / "repo with spaces"
         shutil.copytree(REPO / "install", self.repo / "install")
-        for name in ("fish", "nvim", "tmux", "zed", "ghostty", "bat", "eza", "yazi"):
-            (self.repo / "config" / name).mkdir(parents=True)
-        for name in (".gitconfig", "zsh/.zshrc", "zsh/.zprofile",
-                     "zsh/.zshrc.local.example", "ssh/config", "config/starship.toml",
-                     "claude/settings.json", "claude/CLAUDE.md"):
-            path = self.repo / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text("fixture\n")
-        (self.repo / "ssh/config.d").mkdir()
-        (self.repo / "ssh/config.d/host").write_text("Host example\n")
+        shutil.copytree(REPO / "home", self.repo / "home")
+        shutil.copyfile(REPO / ".chezmoiroot", self.repo / ".chezmoiroot")
         self.script = self.repo / "install/install.sh"
         # Exclude user startup files and tools; fail loudly on unexpected effects.
         self.bin = self.root / "bin"
         self.bin.mkdir()
+        if shutil.which("chezmoi"):
+            (self.bin / "chezmoi").symlink_to(shutil.which("chezmoi"))
         for command in ("curl", "git", "sudo", "chsh", "npm", "fish"):
             stub = self.bin / command
             stub.write_text('#!/bin/sh\necho unexpected-command >&2\nexit 97\n')
@@ -60,55 +54,19 @@ class InstallerTests(unittest.TestCase):
         self.run_install("--links-only", "-n")
         self.assertEqual(list(self.user_dir.iterdir()), [])
 
-    def test_links_are_idempotent_and_keep_local_overrides(self):
+    @unittest.skipUnless(shutil.which("chezmoi"), "chezmoi is not installed")
+    def test_apply_is_idempotent_and_keeps_local_settings(self):
         local = self.user_dir / ".zshrc.local"
         local.write_text("personal settings\n")
-        self.run_install("--links-only")
-        self.run_install("--links-only")
-        self.assertEqual((self.user_dir / ".config/fish").resolve(), self.repo / "config/fish")
-        self.assertEqual((self.user_dir / ".config/nvim").resolve(), self.repo / "config/nvim")
+        for _ in range(2):
+            self.run_install("--links-only")
         self.assertEqual(local.read_text(), "personal settings\n")
-        self.assertEqual(list(self.user_dir.rglob("*.bak*")), [])
+        for name in ("bat/config", "nvim/init.lua", "fish/config.fish"):
+            target = self.user_dir / ".config" / name
+            self.assertFalse(target.parent.is_symlink())
+            self.assertEqual(target.read_bytes(), (self.repo / "home/dot_config" / name).read_bytes())
+        self.assertFalse((self.user_dir / "AppData").exists())
         self.assertEqual((self.user_dir / ".ssh/sockets").stat().st_mode & 0o777, 0o700)
-        self.assertEqual((self.user_dir / ".ssh/config.d/host").read_text(), "Host example\n")
-
-    def test_existing_backup_is_preserved(self):
-        dst = self.user_dir / ".gitconfig"
-        dst.write_text("current")
-        backup = self.user_dir / ".gitconfig.bak"
-        backup.write_text("older")
-        self.run_install("--links-only")
-        self.assertEqual(backup.read_text(), "older")
-        self.assertEqual((self.user_dir / ".gitconfig.bak.1").read_text(), "current")
-
-    def test_directory_symlink_is_replaced_without_writing_into_target(self):
-        target = self.root / "old fish"
-        target.mkdir()
-        dst = self.user_dir / ".config/fish"
-        dst.parent.mkdir()
-        dst.symlink_to(target, target_is_directory=True)
-        self.run_install("--links-only")
-        self.assertEqual(dst.resolve(), self.repo / "config/fish")
-        self.assertEqual(list(target.iterdir()), [])
-        self.assertEqual(dst.with_name("fish.bak").resolve(), target)
-
-    def test_broken_symlink_and_broken_backup_are_preserved(self):
-        dst = self.user_dir / ".gitconfig"
-        dst.symlink_to(self.root / "missing")
-        backup = dst.with_name(".gitconfig.bak")
-        backup.symlink_to(self.root / "also missing")
-        self.run_install("--links-only")
-        self.assertEqual(os.readlink(backup), str(self.root / "also missing"))
-        self.assertEqual(os.readlink(dst.with_name(".gitconfig.bak.1")), str(self.root / "missing"))
-        self.assertTrue(dst.exists())
-
-    def test_missing_source_does_not_move_existing_destination(self):
-        dst = self.root / "destination"
-        dst.write_text("keep me")
-        result = self.run_install(str(self.root / "absent"), str(dst),
-                                  code='symlink "$2" "$3"', success=False)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(dst.read_text(), "keep me")
 
     def test_plugins_dry_run_does_not_write_or_download(self):
         self.run_install("--plugins-only", "--dry-run")

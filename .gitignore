@@ -1,23 +1,22 @@
 # yazi
-config/yazi/flavors
+home/dot_config/yazi/flavors
 
-# SSH — only track the .gitkeep
-ssh/config.d/*
-!ssh/config.d/.gitkeep
 copilot.fish
 
 # Config state files (generated, not tracked)
-config/fish/functions/_*
-config/fish/fish_variables
-config/tmux/plugins
-config/nvim/nvim-pack-lock.json
-config/nvim/lua/wudyma/plugins/local.lua
-config/zed/.tmp*
-config/zed/embeddings
-config/zed/prompts
+home/dot_config/fish/functions/_*
+home/dot_config/fish/fish_variables
+home/dot_config/tmux/plugins
+home/dot_config/nvim/nvim-pack-lock.json
+home/dot_config/nvim/lazy-lock.json
+home/dot_config/nvim/lazyvim.json
+home/dot_config/nvim/lua/wudyma/plugins/local.lua
+home/dot_config/zed/.tmp*
+home/dot_config/zed/embeddings
+home/dot_config/zed/prompts
 
 # Claude Code — local overrides
-.claude/*.local.json
+home/private_dot_claude/*.local.json
 
 # Secrets & local config
 config-local.fish

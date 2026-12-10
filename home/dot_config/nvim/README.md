@@ -4,7 +4,7 @@
 
 ## 启动与插件管理
 
-这套配置使用 Neovim 0.12+ 的内置插件管理器 `vim.pack`。Unix 安装脚本将本目录链接为 `~/.config/nvim`，Windows 安装脚本链接到 `%LOCALAPPDATA%\nvim`。可在编辑器中运行 `:echo stdpath('config')` 确认当前入口。
+这套配置使用 Neovim 0.12+ 的内置插件管理器 `vim.pack`。chezmoi 将本目录部署到 `~/.config/nvim`，Windows 下还会将此目录链接到 `%LOCALAPPDATA%\nvim`。可在编辑器中运行 `:echo stdpath('config')` 确认当前入口。
 
 首次启动时，Neovim 通过 Git 安装插件，Mason 安装声明的外部工具，Tree-sitter 下载并编译解析器。首次安装需要网络、Git 和 C 编译器。文件与内容搜索分别使用 `fd` 和 `rg`，Git 界面需要 `lazygit`。Nerd Font 可显示文件图标和标签栏分隔符。
 

@@ -13,7 +13,7 @@ REPO = Path(__file__).resolve().parents[1]
 
 class VendorTests(unittest.TestCase):
     def test_vendored_plugins_match_manifest(self):
-        root = REPO / 'config/fish/vendor'
+        root = REPO / 'home/dot_config/fish/vendor'
         manifest = json.loads((root / 'manifest.json').read_text())
         for name, plugin in manifest.items():
             self.assertRegex(plugin['commit'], r'^[0-9a-f]{40}$')
@@ -23,7 +23,7 @@ class VendorTests(unittest.TestCase):
 
     def test_default_neovim_lockfile_is_local(self):
         result = subprocess.run(
-            ['git', 'check-ignore', '--no-index', 'config/nvim/nvim-pack-lock.json'],
+            ['git', 'check-ignore', '--no-index', 'home/dot_config/nvim/nvim-pack-lock.json'],
             cwd=REPO, capture_output=True, text=True,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -35,9 +35,11 @@ class ShellTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name).resolve()
         self.config = self.root / 'config'
-        shutil.copytree(REPO / 'config/fish', self.config / 'fish',
+        shutil.copytree(REPO / 'home/dot_config/fish', self.config / 'fish',
                         ignore=shutil.ignore_patterns('fish_variables', 'config-local.fish', '__pycache__'))
-        shutil.copytree(REPO / 'zsh', self.root / 'zsh')
+        (self.root / 'zsh').mkdir()
+        for src in (REPO / 'home').glob('dot_z*'):
+            shutil.copyfile(src, self.root / 'zsh' / src.name.replace('dot_', '.', 1))
         # Isolate optional-tool tests from Homebrew installed on the test machine.
         for name in ('config-macos.fish', 'config-linux.fish'):
             (self.config / 'fish' / name).write_text('# platform fixture\n')
@@ -71,8 +73,8 @@ class ShellTests(unittest.TestCase):
 
     def test_shell_syntax(self):
         for shell, paths in (
-            ('fish', list((REPO / 'config/fish').rglob('*.fish'))),
-            ('zsh', list((REPO / 'zsh').glob('.zshrc*')) + [REPO / 'zsh/.zprofile']),
+            ('fish', list((REPO / 'home/dot_config/fish').rglob('*.fish'))),
+            ('zsh', list((REPO / 'home').glob('dot_z*')) + [REPO / 'home/create_dot_zshrc.local']),
         ):
             executable = shutil.which(shell)
             if not executable:

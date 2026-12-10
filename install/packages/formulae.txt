@@ -8,6 +8,7 @@ zsh
 lazygit
 eza
 bat
+chezmoi
 oxlint
 oxfmt
 starship

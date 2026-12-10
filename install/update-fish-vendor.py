@@ -19,7 +19,7 @@ def main():
     args = parser.parse_args()
     if not re.fullmatch(r'[0-9a-f]{40}', args.commit):
         parser.error('commit must be a full lowercase Git SHA')
-    root = Path(__file__).resolve().parents[1] / 'config/fish/vendor'
+    root = Path(__file__).resolve().parents[1] / 'home/dot_config/fish/vendor'
     manifest_path = root / 'manifest.json'
     manifest = json.loads(manifest_path.read_text())
     repository = manifest[args.plugin]['repository']
