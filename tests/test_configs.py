@@ -94,7 +94,7 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual(run('starship', 'module', 'hostname').stdout, '')
 
     @unittest.skipUnless(shutil.which('nvim'), 'Neovim is not installed')
-    def test_neovim_lua_syntax(self):
+    def test_neovim_lua_syntax_and_options(self):
         with tempfile.TemporaryDirectory(prefix='dotfiles-nvim-') as temporary:
             env = dict(os.environ, HOME=temporary, XDG_CONFIG_HOME=temporary,
                        XDG_DATA_HOME=temporary, XDG_STATE_HOME=temporary,
@@ -104,6 +104,8 @@ class ConfigTests(unittest.TestCase):
                  '-c', 'lua for _, p in ipairs(vim.fn.glob(vim.env.DOTFILES_LUA_ROOT '
                  '.. "/**/*.lua", false, true)) do local ok, err = loadfile(p); '
                  'if not ok then io.stderr:write(err); vim.cmd("cquit 1") end end',
+                 '-c', 'lua dofile(vim.env.DOTFILES_LUA_ROOT .. "/lua/wudyma/config/options.lua")',
+                 '-c', 'if !empty(v:errmsg) | cquit 1 | endif',
                  '-c', 'qa!'], env=env, capture_output=True, text=True, timeout=20,
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
