@@ -11,7 +11,7 @@ On a new machine with chezmoi installed, initialize from the published repositor
 preview the changes, then apply them. [chezmoi quick start](https://www.chezmoi.io/quick-start/#using-chezmoi-across-multiple-machines)
 
 ```sh
-chezmoi init https://github.com/mazhengcn/dotfiles.git
+chezmoi init https://github.com/wudyma/dotfiles.git
 chezmoi diff
 chezmoi apply -v
 ```
@@ -21,7 +21,7 @@ chezmoi apply -v
 For a fresh macOS or Linux account:
 
 ```sh
-git clone https://github.com/mazhengcn/dotfiles.git ~/.dotfiles
+git clone https://github.com/wudyma/dotfiles.git ~/.dotfiles
 cd ~/.dotfiles
 ./install/install.sh --dry-run
 ./install/install.sh
