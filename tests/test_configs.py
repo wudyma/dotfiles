@@ -109,37 +109,3 @@ class ConfigTests(unittest.TestCase):
                  '-c', 'qa!'], env=env, capture_output=True, text=True, timeout=20,
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-
-    @unittest.skipUnless(shutil.which('tmux'), 'tmux is not installed')
-    def test_tmux_load_and_reload_without_plugins(self):
-        # A short /tmp path also fits macOS's Unix socket length limit.
-        with tempfile.TemporaryDirectory(prefix='dt-', dir='/tmp') as temporary:
-            root = Path(temporary)
-            config = root / '.config/tmux'
-            config.mkdir(parents=True)
-            for name in ('tmux.conf', 'macos.conf'):
-                shutil.copyfile(REPO / 'home/dot_config/tmux' / name, config / name)
-            env = dict(os.environ, HOME=temporary, SHELL='/bin/sh')
-            env.pop('TMUX', None)
-            command = ['tmux', '-S', str(root / 'socket')]
-
-            def run(*args):
-                return subprocess.run(command + list(args), env=env, capture_output=True,
-                                      text=True, timeout=20)
-
-            try:
-                result = run('-f', str(config / 'tmux.conf'), 'new-session', '-d',
-                             '-s', 'validation', '/bin/sh')
-                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                self.assertEqual(result.stderr, '')
-                before = run('show-options', '-s', 'terminal-features').stdout
-                before_overrides = run('show-options', '-s', 'terminal-overrides').stdout
-                result = run('source-file', str(config / 'tmux.conf'))
-                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                self.assertEqual(result.stderr, '')
-                self.assertEqual(run('show-options', '-s', 'terminal-features').stdout, before)
-                self.assertEqual(run('show-options', '-s', 'terminal-overrides').stdout, before_overrides)
-                result = run('show-options', '-gv', 'default-terminal')
-                self.assertEqual(result.stdout.strip(), 'tmux-256color')
-            finally:
-                run('kill-server')

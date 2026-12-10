@@ -1,51 +1,45 @@
-# yazi
-home/dot_config/yazi/flavors
+# Machine-local configuration
+.zshrc.local
+.python-version
+config-local.fish
+home/private_dot_claude/*.local.json
 
+# Fish
 copilot.fish
-
-# Config state files (generated, not tracked)
-home/dot_config/fish/functions/_*
 home/dot_config/fish/fish_variables
-home/dot_config/tmux/plugins
-home/dot_config/nvim/nvim-pack-lock.json
+home/dot_config/fish/functions/_*
+
+# Neovim
 home/dot_config/nvim/lazy-lock.json
 home/dot_config/nvim/lazyvim.json
 home/dot_config/nvim/lua/wudyma/plugins/local.lua
+home/dot_config/nvim/nvim-pack-lock.json
+
+# Yazi plugins and flavors
+home/dot_config/yazi/flavors
+
+# Zed
 home/dot_config/zed/.tmp*
 home/dot_config/zed/embeddings
 home/dot_config/zed/prompts
 
-# Claude Code — local overrides
-home/private_dot_claude/*.local.json
-
-# Secrets & local config
-config-local.fish
-.zshrc.local
-.python-version
-
-# OS junk
-.DS_Store
+# Editor backups, sessions, and tags
 *.sw[po]
-*.o
-
-# Editor temp files
-\#*#
 *#
 .#*
-.*~
 *~
 Session.vim
 .netrwhist
-
-# Tags
 tags
 TAGS
 
-# Misc
-*.dSYM
-*.log
-.svn
+# Dependencies, build artifacts, caches, and logs
 node_modules
-
-# Python validation cache
+*.o
+*.dSYM
 __pycache__/
+*.log
+
+# OS and version-control metadata
+.DS_Store
+.svn

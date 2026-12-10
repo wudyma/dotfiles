@@ -15,7 +15,7 @@ parse_args() {
             --help|-h)
                 echo "Usage: $0 [--dry-run|-n] [--links-only | --plugins-only]"
                 echo "  --links-only  Apply configs with chezmoi without installing tools or changing shells."
-                echo "  --plugins-only  Install Oh My Zsh, its extra plugins, and TPM."
+                echo "  --plugins-only  Install Oh My Zsh and its extra plugins."
                 exit 0 ;;
             *) err "Unknown option: $1"; exit 2 ;;
         esac
@@ -304,18 +304,17 @@ post_install() {
         info "fish is already the default shell"
     fi
 
-    info "Restart your terminal after setup. In tmux, press prefix + I to install its plugins."
+    info "Restart your terminal after setup."
 }
 
 # No shell startup file downloads code. Bootstrap is always explicit.
 install_plugins() {
-    header "Installing shell and tmux plugin managers"
+    header "Installing Oh My Zsh and its plugins"
     local omz_dir="${ZSH:-$HOME/.oh-my-zsh}"
     local custom_dir="${ZSH_CUSTOM:-$omz_dir/custom}"
     clone_plugin https://github.com/ohmyzsh/ohmyzsh.git "$omz_dir" 3f84a2ae4ab63343890ff90efca6d18b7292dd0f
     clone_plugin https://github.com/zsh-users/zsh-autosuggestions.git "$custom_dir/plugins/zsh-autosuggestions" 85919cd1ffa7d2d5412f6d3fe437ebdbeeec4fc5
     clone_plugin https://github.com/zsh-users/zsh-syntax-highlighting.git "$custom_dir/plugins/zsh-syntax-highlighting" 2fc57d63067c18b1100ecdbf684fa5baf49459d1
-    clone_plugin https://github.com/tmux-plugins/tpm.git "$HOME/.config/tmux/plugins/tpm" e261deb1b47614eed3400089ce7197dc68acc4eb
 }
 
 clone_plugin() {

@@ -1,4 +1,5 @@
 """Offline smoke tests for shell startup and vendored plugin integrity."""
+import gzip
 import hashlib
 import json
 import os
@@ -169,13 +170,82 @@ class ShellTests(unittest.TestCase):
             for func in _fzf_search_directory _fzf_search_git_log _fzf_search_git_status _fzf_search_history _fzf_search_processes _fzf_search_variables bass
                 functions -q $func; or exit 1
             end
+            source "$XDG_CONFIG_HOME/fish/config.fish"
             bind ctrl-r
+            bind ctrl-o
+            bind ctrl-t
             printf 'TERM=%s' "$TERM"
         ''', interactive=True)
         self.assertIn('_fzf_search_history', result.stdout)
+        for key in ('ctrl-o', 'ctrl-t'):
+            self.assertIn(f'bind {key} _fzf_search_directory', result.stdout)
         self.assertIn('TERM=xterm-ghostty', result.stdout)
         self.assertFalse(self.marker.exists())
         self.assertNotIn('Unknown command', result.stderr)
+
+    def test_fish_omz_commands(self):
+        omz = Path(os.environ.get('ZSH', Path.home() / '.oh-my-zsh'))
+        if not (omz / 'oh-my-zsh.sh').is_file() or not shutil.which('zsh'):
+            self.skipTest('Zsh and an OMZ checkout are required')
+        self.env.update(ZSH=str(omz), TERM='xterm-256color')
+        for name in ('git', 'starship', 'zoxide'):
+            (self.bin / name).unlink()
+        subprocess.run(['git', 'init', '-q', '-b', 'main', str(self.root)], check=True)
+        argument = 'spaced ; $(echo literal) [file]'
+        (self.root / argument).touch()
+        self.env['ARGUMENT'] = argument
+        archive = self.root / 'sample.txt.gz'
+        archive.write_bytes(gzip.compress(b'archive contents'))
+        # Supply harmless browser/clipboard backends and capture their output.
+        for name in ('xdg-open', 'xsel', 'pbcopy', 'pbpaste', 'open'):
+            tool = self.bin / name
+            tool.write_text('#!/bin/sh\ncase "$0" in *open) printf "%s" "$1" > "$HOME/url";; '
+                            '*) cat > "$HOME/clipboard";; esac\n')
+            tool.chmod(0o755)
+        self.env.update(DISPLAY=':test', WAYLAND_DISPLAY='', BROWSER=str(self.bin / 'xdg-open'))
+        result = self.run_shell('fish', '''
+            set -p fish_function_path "$XDG_CONFIG_HOME/fish/functions"
+            source "$XDG_CONFIG_HOME/fish/config.fish"
+            cd "$HOME/config"; grt; and test "$PWD" = "$HOME"; or exit 1
+            ga -- "$ARGUMENT"; and git ls-files --error-unmatch -- "$ARGUMENT"; or exit 2
+            mkcd "$HOME/picked directory"; and test "$PWD" = "$HOME/picked directory"; or exit 3
+            copypath "$ARGUMENT"; or exit 4
+            google 'two words'; or exit 5
+            x "$HOME/sample.txt.gz"; or exit 6
+            functions -q gst gca! gtl gccd copyfile web_search
+        ''', interactive=True)
+        self.assertEqual((self.root / 'picked directory/sample.txt').read_bytes(), b'archive contents')
+        self.assertIn(argument, result.stdout)
+        self.assertEqual((self.root / 'clipboard').read_text(), str(self.root / 'picked directory' / argument))
+        self.assertEqual((self.root / 'url').read_text(), 'https://www.google.com/search?q=two+words')
+
+    def test_fish_exposes_configured_zsh_commands(self):
+        omz = Path(os.environ.get('ZSH', Path.home() / '.oh-my-zsh'))
+        if not (omz / 'oh-my-zsh.sh').is_file() or not shutil.which('zsh'):
+            self.skipTest('Zsh and an OMZ checkout are required')
+        self.env.update(ZSH=str(omz), ZSH_CACHE_DIR=str(self.root / 'omz-cache'))
+        for name in ('git', 'starship', 'zoxide'):
+            (self.bin / name).unlink()
+        inventory = self.run_shell('zsh', '''
+            source "$ZDOTDIR/.zshrc"
+            zmodload zsh/parameter
+            print -rl -- ${(k)aliases} ${(k)galiases}
+            for name in ${(k)functions}; do
+                [[ $name != _* && $functions_source[$name] == */plugins/*/*.plugin.zsh ]] && print -r -- "$name"
+            done
+            true
+        ''', interactive=True)
+        names = self.root / 'zsh-commands'
+        names.write_text(inventory.stdout)
+        self.run_shell('fish', '''
+            source "$XDG_CONFIG_HOME/fish/config.fish"
+            while read -l name
+                type -q -- $name; or abbr -q -- $name; or begin
+                    echo "Missing Zsh command $name" >&2
+                    exit 1
+                end
+            end < "$HOME/zsh-commands"
+        ''', interactive=True)
 
     def test_zsh_without_omz_starts_offline(self):
         for name in ('starship', 'zoxide'):

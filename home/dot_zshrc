@@ -9,9 +9,8 @@ path=("$HOME/bin" "$HOME/.local/bin" $path)
 export PATH
 
 # ── Terminal / truecolor ─────────────────────────────────────────────
-# Preserve TERM supplied by the terminal emulator or tmux.
+# Preserve TERM supplied by the terminal emulator.
 export COLORTERM="truecolor"
-export CLAUDE_CODE_TMUX_TRUECOLOR="true"
 
 # Language
 if [[ -z ${LANG:-} ]]; then
@@ -109,7 +108,7 @@ fi
 
 # ── Initialize zoxide and starship ───────────────────────────────────
 # zoxide   → frecency-based `cd`/`z`
-# starship → Catppuccin Mocha prompt (same config/toml as fish & tmux)
+# starship → Catppuccin Mocha prompt (same config/toml as fish)
 if command -v zoxide >/dev/null 2>&1; then
     eval "$(zoxide init zsh)"
 fi

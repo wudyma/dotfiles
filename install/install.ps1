@@ -142,7 +142,7 @@ function Install-ManualTools {
         Write-Info "uv already installed"
     }
 
-    # claude — Claude Code CLI (tmux popup binding)
+    # claude — Claude Code CLI
     if (-not (Get-Command claude -ErrorAction SilentlyContinue)) {
         Write-Step "installing Claude Code CLI"
         if (-not $DryRun) {

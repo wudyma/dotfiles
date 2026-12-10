@@ -17,7 +17,7 @@ end
 fish_add_path --global --path "$HOME/.local/texlive/2026/bin/"(uname -m)"-linux"
 
 # ── K3S / Kubernetes ─────────────────────────────────────────────────
-if not set -q KUBECONFIG; and test -f "$HOME/.config/k3s/k3s.yaml"
+if test -z "$KUBECONFIG"; and test -f "$HOME/.config/k3s/k3s.yaml"
     set -gx KUBECONFIG "$HOME/.config/k3s/k3s.yaml"
 end
 if status is-interactive

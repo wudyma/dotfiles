@@ -2,7 +2,6 @@
 .zprofile
 .zshrc*
 .config/fish
-.config/tmux
 .config/ghostty
 .config/bat
 .config/eza
@@ -20,7 +19,6 @@ Documents
 .config/fish/config-local.fish
 .config/fish/fish_variables
 .config/fish/functions/_*
-.config/tmux/plugins
 .config/nvim/*lock.json
 .config/nvim/lazyvim.json
 .config/nvim/lua/wudyma/plugins/local.lua

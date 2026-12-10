@@ -28,7 +28,7 @@ cd ~/.dotfiles
 ```
 
 Full setup installs chezmoi through Homebrew, applies the configs, installs shell
-and tmux plugins, and sets Fish as the default shell. With chezmoi already
+plugins, and sets Fish as the default shell. With chezmoi already
 installed, use `./install/install.sh --links-only` for configuration only.
 Use `--plugins-only` for plugins. Both modes support `--dry-run`.
 
@@ -70,7 +70,7 @@ tests, and documentation outside the deployed tree as the repository grows.
 
 | Path | Contents |
 |---|---|
-| `home/dot_config/` | Fish, Neovim, tmux, Starship, Ghostty, Zed, Yazi, bat and eza |
+| `home/dot_config/` | Fish, Neovim, Starship, Ghostty, Zed, Yazi, bat and eza |
 | `home/dot_z*`, `home/create_dot_zshrc.local` | Zsh startup files and the initial local override |
 | `home/dot_gitconfig`, `home/private_dot_claude/` | Git configuration and Claude settings |
 | `home/AppData/`, `home/Documents/` | Windows app paths and PowerShell profile |
@@ -90,7 +90,7 @@ the full installer obtains these tools through Homebrew.
 
 Environment variables are available to scripts; aliases, bindings, zoxide, and
 Starship are initialized only in interactive shells. Fish and Zsh preserve the
-terminal-provided `TERM`; tmux advertises `tmux-256color` inside its panes.
+terminal-provided `TERM`.
 Inherited locale settings are preserved. User, Bun, and Cargo binary directories
 are available in both shells without accumulating duplicate PATH entries on reload.
 Local overrides load after shared environment defaults. Linux uses the existing
@@ -100,8 +100,15 @@ when that file exists and `KUBECONFIG` is unset.
 - `ls`, `ll`, `la`, `lla` use eza when available; `cat` uses bat when available.
 - `g` runs Git, `c` runs Claude, and `vim` runs Neovim when installed.
 - `claude-yolo` runs Claude with permission checks disabled.
-- Fish: `Ctrl-R` searches history, `Ctrl-O` searches files/directories through
-  fzf.fish, and `Ctrl-F` jumps to a repository or nearby directory.
+- Fish highlights commands and errors as you type. At the end of the line,
+  press Right to accept an autosuggestion or Alt-Right to accept one word.
+- In Fish, `Ctrl-R` searches history, `Ctrl-T` or `Ctrl-O` searches files and
+  directories, `Ctrl-F` opens the directory picker, and `Ctrl-L` clears the screen.
+- In Fish, `Alt-C` picks a directory below the current one.
+- With Zsh and Oh My Zsh installed, Fish loads the commands from the same
+  git, extract, copypath, copyfile, and web-search plugins. Simple Git aliases
+  use Fish completions. Commands using Zsh syntax run through Zsh on demand.
+  For example, `gst`, `grt`, `x`, `copypath`, and `ddg` work at the Fish prompt.
 - Zsh: fzf provides `Ctrl-R`, `Ctrl-T`, and `Alt-C`; `Ctrl-F` is the custom directory jump.
 - Zoxide supplies directory navigation; Starship supplies the prompt.
 - Bass is available in interactive Fish to import Bash environment changes.
@@ -157,9 +164,9 @@ this repo under another identity.
 
 chezmoi deploys `~/.claude/settings.json` and `~/.claude/CLAUDE.md` individually,
 preserving other files in `~/.claude`. These are personal settings: they expect
-`~/.claude/api-key.sh`, a configured API provider, Starship's statusline support,
-and the tmux Claude session-manager plugin for hooks. Credentials are not supplied
-by the installer. Adapt those settings before using Claude on a new machine.
+`~/.claude/api-key.sh`, a configured API provider, and Starship's statusline
+support. Credentials are not supplied by the installer. Adapt those settings
+before using Claude on a new machine.
 
 ## Applications
 
@@ -168,11 +175,6 @@ by the installer. Adapt those settings before using Claude on a new machine.
   See the [中文 Neovim 配置说明](home/dot_config/nvim/README.md) for keymaps, themes, language tools, and configuration files.
   Use Neovim 0.12+ and Git. The picker uses ripgrep and fd, and parser installation
   uses the tree-sitter CLI and a C compiler.
-- **tmux:** `Ctrl-t` prefix, Catppuccin Mocha theme, `prefix + g` for lazygit,
-  `prefix + y` for the Claude session-manager popup, and `prefix + r` to reload.
-  Starting tmux does not download TPM or plugins.
-  Terminal capabilities use a fixed array entry, so config reloads do not
-  accumulate duplicates; undercurl uses the supported `usstyle` capability.
 - **Ghostty, Zed, Yazi, bat, eza:** personal fonts, themes, and application settings
   live in their config directories. Theme assets may require separate installation.
   Ghostty uses the supported `config.ghostty` filename (Ghostty 1.2.3+).
@@ -186,10 +188,9 @@ by the installer. Adapt those settings before using Claude on a new machine.
 Starship shows the hostname over SSH, the commit hash for detached HEAD, and
 active Git merge/rebase state. Its existing palette and prompt layout are retained.
 
-After full setup, restart your terminal. In tmux, press `prefix + I` to install
-plugins explicitly. On first launch, Neovim installs plugins with `vim.pack`
-and records their revisions in a local `nvim-pack-lock.json`. To review
-plugin updates, run `:lua vim.pack.update()`.
+After full setup, restart your terminal. On first launch, Neovim installs plugins
+with `vim.pack` and records their revisions in a local `nvim-pack-lock.json`. To
+review plugin updates, run `:lua vim.pack.update()`.
 
 ## Maintenance and validation
 
@@ -203,7 +204,7 @@ python3 -m unittest discover -s tests -v
 ```
 
 Commit the updated source, license, and manifest together. Oh My
-Zsh, its extra plugins, and TPM use pinned revisions on fresh installation (see
+Zsh and its extra plugins use pinned revisions on fresh installation (see
 `install_plugins` in the Unix installer); existing installations are never reset.
 Homebrew/winget manifests select packages, not exact binary versions.
 
@@ -216,12 +217,11 @@ python3 -m unittest discover -s tests -v
 pwsh -NoProfile -File tests/test_windows.ps1
 ```
 
-Use Python 3.11+; install Fish 4+, Zsh, tmux, Neovim, Starship, bat, eza, and
+Use Python 3.11+; install Fish 4+, Zsh, Neovim, Starship, bat, eza, and
 oxfmt to run all smoke tests.
 Install chezmoi for the deployment tests. Checks for unavailable applications are skipped.
-Tests use temporary directories, parse JSON/TOML/JSONC, compile Neovim Lua, render
-remote/detached/merging prompts, and load and reload an isolated tmux server
-without plugins. They do not install packages
+Tests use temporary directories, parse JSON/TOML/JSONC, compile Neovim Lua, and
+render remote/detached/merging prompts. They do not install packages
 or change the default shell.
 
 Windows batch/cmd files use CRLF on checkout; other text files use LF.
