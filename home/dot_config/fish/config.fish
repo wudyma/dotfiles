@@ -1,11 +1,11 @@
 set fish_greeting ""
 
-# Preserve TERM supplied by the terminal emulator.
-set -gx COLORTERM truecolor
+set -l config_dir (status dirname)
+set -l platform (uname)
 
 # Preserve the locale chosen by the OS or remote session.
 if test -z "$LANG"
-    if test (uname) = Darwin
+    if test "$platform" = Darwin
         set -gx LANG en_US.UTF-8
     else
         set -gx LANG C.UTF-8
@@ -15,11 +15,11 @@ end
 # ── Platform dispatch ─────────────────────────────────────────────────
 # Must run first: brew shellenv sets PATH so tools like eza/bat/fzf are
 # discoverable by the config blocks below.
-switch (uname)
+switch "$platform"
     case Darwin
-        source (dirname (status --current-filename))/config-macos.fish
+        source "$config_dir/config-macos.fish"
     case Linux
-        source (dirname (status --current-filename))/config-linux.fish
+        source "$config_dir/config-linux.fish"
 end
 
 # ── PATH ─────────────────────────────────────────────────────────────
@@ -30,8 +30,25 @@ set -gx EZA_CONFIG_DIR "$__fish_config_dir/../eza"
 
 set -gx EDITOR nvim
 
+# Match the local Zsh highlighter using Fish's native token classes.
+if status is-interactive
+    set -g fish_color_command green
+    set -g fish_color_error red --bold
+    set -g fish_color_keyword yellow
+    set -g fish_color_quote yellow
+    set -g fish_color_redirection yellow
+    set -g fish_color_param normal
+    set -g fish_color_option normal
+    set -g fish_color_end normal
+    set -g fish_color_operator blue
+    set -g fish_color_escape cyan
+    set -g fish_color_comment black --bold
+    set -g fish_color_valid_path --underline
+    set -g fish_color_autosuggestion brblack
+end
+
 # Local settings have the final say over shared environment defaults.
-set -l local_config (dirname (status --current-filename))/config-local.fish
+set -l local_config "$config_dir/config-local.fish"
 if test -f "$local_config"
     source "$local_config"
 end
@@ -76,7 +93,7 @@ if type -q zsh; and test -f "$omz_root/oh-my-zsh.sh"
         set -l parents (string repeat -n $depth '../' | string trim -r -c /)
         abbr -a --position anywhere -- $dots $parents
     end
-    for index in (seq 9)
+    for index in 1 2 3 4 5 6 7 8 9
         function $index --inherit-variable index
             set -l offset (math 0 - $index)
             set -q dirprev[$offset]; or return 1
@@ -102,7 +119,7 @@ if type -q eza; and not set -q fzf_preview_dir_cmd
 end
 
 # Load complete vendored plugins after platform PATH and local overrides.
-set -l vendor_dir (dirname (status --current-filename))/vendor
+set -l vendor_dir "$config_dir/vendor"
 for plugin in fzf bass
     if not contains -- "$vendor_dir/$plugin/functions" $fish_function_path
         set -p fish_function_path "$vendor_dir/$plugin/functions"

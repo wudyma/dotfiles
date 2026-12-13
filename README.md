@@ -100,7 +100,8 @@ when that file exists and `KUBECONFIG` is unset.
 - `ls`, `ll`, `la`, `lla` use eza when available; `cat` uses bat when available.
 - `g` runs Git, `c` runs Claude, and `vim` runs Neovim when installed.
 - `claude-yolo` runs Claude with permission checks disabled.
-- Fish highlights commands and errors as you type. At the end of the line,
+- Fish uses native highlighting with the Zsh palette. Valid commands are green,
+  unknown commands are bold red, and existing paths are underlined. At the end of the line,
   press Right to accept an autosuggestion or Alt-Right to accept one word.
 - In Fish, `Ctrl-R` searches history, `Ctrl-T` or `Ctrl-O` searches files and
   directories, `Ctrl-F` opens the directory picker, and `Ctrl-L` clears the screen.

@@ -37,8 +37,12 @@ if [[ $1 == --fish-definitions ]]; then
     [[ $name != g ]] || continue  # already provided by config.fish
     value=$aliases[$name]
     if [[ $value =~ '^git( [a-zA-Z0-9_./=:-]+)+$' ]]; then
-      # Fish aliases inherit git completions and avoid starting a child shell.
-      print -r -- "alias '$name' '$value'"
+      # Emit the wrapper directly instead of invoking Fish's alias helper for each name.
+      if [[ $name == git || ${value##* } == $name ]]; then
+        print -r -- "alias '$name' '$value'"
+      else
+        print -r -- "function '$name' --wraps '$value' --description 'alias $name $value'; $value \$argv; end"
+      fi
     else
       print -r -- "function '$name'; omz_run '$name' \$argv; end"
     fi
