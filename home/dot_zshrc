@@ -65,7 +65,14 @@ command -v nvim >/dev/null 2>&1 && alias vim="nvim"
 
 # Utility aliases shared with fish
 alias g="git"
-alias cm="chezmoi"
+function cm() {
+    if [[ $# == 1 && $1 == tools ]]; then
+        chezmoi execute-template '{{ template "tools" . }}'
+    else
+        chezmoi "$@"
+    fi
+}
+(( $+functions[compdef] )) && compdef cm=chezmoi
 function cmg() {
     local repo
     repo=$(chezmoi git -- rev-parse --show-toplevel) || return

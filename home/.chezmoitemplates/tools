@@ -1,0 +1,28 @@
+{{- /* Let chezmoi resolve platform and dependency rules before local opt-outs. */ -}}
+{{- $entries := output .chezmoi.executable "--source" .chezmoi.config.sourceDir
+    "--destination" .chezmoi.destDir "--config" .chezmoi.configFile
+    "--override-data" "{\"disabledTools\":[]}" "managed" "--path-style=all" "--format=json" | fromJson -}}
+{{- $disabled := get . "disabledTools" | default list -}}
+{{- printf "%-18s %-11s %s\n" "TOOL" "CONFIG" "PATHS (relative to home)" -}}
+{{- range $tool, $roots := .toolPaths -}}
+  {{- $paths := list -}}
+  {{- range $roots -}}
+    {{- if or (hasKey $entries .) (hasKey $entries (replace "/" $.chezmoi.pathSeparator .)) -}}
+      {{- $paths = append $paths . -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $state := "enabled" -}}
+  {{- if has $tool $disabled -}}
+    {{- $state = "disabled" -}}
+  {{- else if not $paths -}}
+    {{- $state = "skipped" -}}
+  {{- end -}}
+  {{- $detail := join ", " $paths -}}
+  {{- if not $paths -}}
+    {{- $detail = "not applicable on this platform" -}}
+    {{- if and (eq $tool "lazygit") (not (lookPath "delta")) -}}
+      {{- $detail = "requires delta on PATH" -}}
+    {{- end -}}
+  {{- end -}}
+  {{- printf "%-18s %-11s %s\n" $tool $state $detail -}}
+{{- end -}}

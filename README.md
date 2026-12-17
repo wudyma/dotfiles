@@ -76,6 +76,54 @@ If an application edits a managed file directly, inspect the change and use
 `chezmoi re-add <path>` to save it back to the source. Commit source changes
 with Git.
 
+### Choose tools per machine
+
+Run `cm tools` in Fish or Zsh to list every configuration group, its status
+and its paths relative to your home directory. The first column gives the
+exact names for `disabledTools`. From any other shell, run
+`chezmoi execute-template '{{ template "tools" . }}'`.
+
+- `enabled` means chezmoi manages the configuration on this machine.
+- `disabled` means the local configuration opts out of that tool.
+- `skipped` means a platform or dependency rule excludes it.
+
+Use `cm status` to check pending changes. The inventory tracks configuration
+groups, not installed binaries. Delta settings belong to `git`. Fish plugins
+belong to `fish`. For tools the installers provide separately, see the
+[Homebrew formulae](install/packages/formulae.txt), [macOS casks](install/packages/macos-casks.txt),
+[Unix extras](install/install.sh) and [Windows packages](install/install.ps1).
+
+Use `chezmoi edit-config` to set `disabledTools` under `[data]` in the local
+`chezmoi.toml`. For example, to use Fish and skip Zsh and Zed on this machine,
+add the following settings.
+
+```toml
+[data]
+disabledTools = ["zsh", "zed"]
+```
+
+Run `chezmoi ignored` to check the excluded paths. Preview the withdrawal with
+`chezmoi diff --include=scripts`, then run `chezmoi apply`. A full apply moves
+matching files to a fresh `~/.local/state/dotfiles/disabled-*/` directory,
+preserving their relative paths, and prunes empty directories within the tool.
+Use `chezmoi apply --include=scripts` to run just the scripts when other
+pending changes need separate review.
+
+Withdrawal checks each path against the files the repository would currently
+deploy with all tools enabled. Files with different contents, local overrides
+such as `~/.zshrc.local`, history, caches and unrelated files stay in place.
+The check compares contents, so an older deployment can also be left in place.
+A dry run or an apply targeting an unrelated file leaves disabled tools alone.
+
+To re-enable a tool, remove its name from the list and run `chezmoi apply`.
+If chezmoi asks about a missing file, review the path and choose `overwrite`
+to recreate it from the current repository. An empty or absent list keeps
+the platform defaults. See [the tool list](home/.chezmoidata.toml) for names and paths.
+
+This controls configuration deployment. When chezmoi is available, the full
+Unix installer also skips disabled shells and their setup, including Oh My
+Zsh for a disabled Zsh. Other packages are installed independently.
+
 ## Layout
 
 `.chezmoiroot` selects `home/` as the source state. For example,
@@ -85,11 +133,11 @@ tests, and documentation outside the deployed tree as the repository grows.
 
 | Path | Contents |
 |---|---|
-| `home/dot_config/` | Fish, Neovim, Starship, Ghostty, Zed, Yazi, bat and eza |
+| `home/dot_config/` | Fish, Neovim, Starship, Zed, Yazi, bat and eza |
 | `home/dot_z*`, `home/create_dot_zshrc.local` | Zsh startup files and the initial local override |
 | `home/dot_gitconfig`, `home/private_dot_claude/` | Git configuration and Claude settings |
 | `home/AppData/`, `home/Documents/` | Windows app paths and PowerShell profile |
-| `home/.chezmoiignore` | Platform selection and unmanaged local state |
+| `home/.chezmoiignore`, `home/.chezmoidata.toml` | Platform selection, per-tool paths and unmanaged local state |
 | `install/` | Platform bootstraps, package lists and Fish vendor tooling |
 | `tests/` | Installer, shell and application checks |
 
@@ -121,10 +169,11 @@ when that file exists and `KUBECONFIG` is unset.
 - In Fish, `Ctrl-R` searches history, `Ctrl-T` or `Ctrl-O` searches files and
   directories, `Ctrl-F` opens the directory picker, and `Ctrl-L` clears the screen.
 - In Fish, `Alt-C` picks a directory below the current one.
-- With Zsh and Oh My Zsh installed, Fish loads the commands from the same
-  git, extract, copypath, copyfile, and web-search plugins. Simple Git aliases
-  use Fish completions. Commands using Zsh syntax run through Zsh on demand.
-  For example, `gst`, `grt`, `x`, `copypath`, and `ddg` work at the Fish prompt.
+- Fish runs independently of Zsh and Oh My Zsh. Native [Git shortcuts](home/dot_config/fish/git-shortcuts.fish)
+  such as `gst`, `ga`, and `gd` inherit Git completions. Use `grt` to return to the
+  repository root, `mkcd` to enter a new directory, and `d` to list recent directories.
+  Fish also provides `x` for archives, `copypath`, `copyfile`, and web searches
+  such as `ddg` and `google`. Clipboard commands use Fish's clipboard support.
 - Zsh: fzf provides `Ctrl-R`, `Ctrl-T`, and `Alt-C`; `Ctrl-F` is the custom directory jump.
 - Zoxide supplies directory navigation; Starship supplies the prompt.
 - Bass is available in interactive Fish to import Bash environment changes.
@@ -138,7 +187,7 @@ Long listings show icons only when writing to a terminal.
 
 Fish loads `~/.config/fish/config-local.fish`. Copy the adjacent
 `config-local.fish.example` to that path to add machine-specific settings.
-chezmoi seeds `~/.zshrc.local` on first use and preserves existing contents.
+When Zsh is enabled, chezmoi seeds `~/.zshrc.local` and preserves existing contents.
 SSH keys, host definitions and known hosts remain local to each machine.
 
 Git uses `Zheng Ma <zhengma@sjtu.edu.cn>`, stores `ghq` repositories in `~/repos`,
@@ -204,14 +253,12 @@ before using Claude on a new machine.
   See the [中文 Neovim 配置说明](home/dot_config/nvim/README.md) for keymaps, themes, language tools, and configuration files.
   Use Neovim 0.12+ and Git. The picker uses ripgrep and fd, and parser installation
   uses the tree-sitter CLI and a C compiler.
-- **Ghostty, Zed, Yazi, bat, eza:** personal fonts, themes, and application settings
+- **Zed, Yazi, bat, eza:** personal fonts, themes, and application settings
   live in their config directories. Theme assets may require separate installation.
-  Ghostty uses the supported `config.ghostty` filename (Ghostty 1.2.3+).
   Yazi uses the current `[mgr]` table and `%s` opener arguments (Yazi 26+),
   preserving default file-opening rules and supporting Neovim on Unix and Windows.
   Run `ya pkg install` after applying to install its locked Catppuccin flavor.
-  Ghostty preserves the configured block cursor at the prompt. Zed uses the
-  ty/Ruff Python toolchain and organizes imports before Ruff formatting.
+  Zed uses the ty/Ruff Python toolchain and organizes imports before Ruff formatting.
 - **Fonts:** Maple Mono NF CN, with a JetBrains Mono fallback in the installer.
 
 Starship shows the hostname over SSH, the commit hash for detached HEAD, and

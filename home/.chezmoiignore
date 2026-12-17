@@ -1,8 +1,17 @@
+{{ if has "zsh" (get . "disabledTools" | default list) }}
+.zshrc.local
+{{ end }}
+{{ range $tool := get . "disabledTools" | default list }}
+{{ if not (hasKey $.toolPaths $tool) }}{{ fail (printf "Unknown disabledTools entry %q. See home/.chezmoidata.toml" $tool) }}{{ end }}
+{{ range index $.toolPaths $tool }}
+{{ . }}
+{{ end }}
+{{ end }}
+
 {{ if eq .chezmoi.os "windows" }}
 .zprofile
 .zshrc*
 .config/fish
-.config/ghostty
 .config/bat
 .config/eza
 .config/lazygit

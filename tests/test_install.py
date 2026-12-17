@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import tomllib
 import unittest
 
 REPO = Path(__file__).resolve().parents[1]
@@ -69,6 +70,107 @@ class InstallerTests(unittest.TestCase):
         self.assertFalse((self.user_dir / "AppData").exists())
         self.assertEqual((self.user_dir / ".ssh/sockets").stat().st_mode & 0o777, 0o700)
 
+    @unittest.skipUnless(shutil.which("chezmoi"), "requires chezmoi")
+    def test_tool_inventory(self):
+        config = self.user_dir / ".config/chezmoi/chezmoi.toml"
+        self.env["XDG_CONFIG_HOME"] = str(config.parent.parent)
+        config.parent.mkdir(parents=True)
+        config.write_text('[data]\ndisabledTools = ["zsh", "zed"]\n')
+        output = subprocess.check_output(
+            ["chezmoi", "--source", str(self.repo), "execute-template", '{{ template "tools" . }}'],
+            env=self.env, text=True, cwd=self.root)
+        rows = [line.split(maxsplit=2) for line in output.splitlines()[1:]]
+        tools = tomllib.loads((self.repo / "home/.chezmoidata.toml").read_text())["toolPaths"]
+        self.assertEqual([name for name, _, _ in rows], sorted(tools))
+        self.assertIn(["fish", "enabled", ".config/fish"], rows)
+        self.assertIn(["zed", "disabled", ".config/zed"], rows)
+        self.assertIn(["windows-terminal", "skipped", "not applicable on this platform"], rows)
+        self.assertFalse((self.user_dir / ".config/fish").exists())
+
+    @unittest.skipUnless(shutil.which("chezmoi"), "requires chezmoi")
+    def test_machine_local_tool_selection(self):
+        config_dir = self.user_dir / ".config"
+        self.env["XDG_CONFIG_HOME"] = str(config_dir)
+        config = config_dir / "chezmoi/chezmoi.toml"
+        config.parent.mkdir(parents=True)
+        config.write_text('[data]\ndisabledTools = ["zsh", "zed", "starship"]\n')
+        preview = self.run_install("--dry-run")
+        self.assertNotIn("--formula zsh", preview.stdout)
+        self.assertNotIn("ohmyzsh.git", preview.stdout)
+        self.assertIn("--formula fish", preview.stdout)
+        self.run_install("--links-only")
+        self.assertTrue((config_dir / "fish/config.fish").is_file())
+        self.assertFalse(list(self.user_dir.glob(".z*")))
+        for name in ("zed", "starship", "starship.toml"):
+            self.assertFalse((config_dir / name).exists())
+        config.write_text('[data]\ndisabledTools = ["fish"]\n')
+        self.run_install("--links-only")
+        self.assertTrue((self.user_dir / ".zshrc").is_file())
+        self.assertTrue((config_dir / "starship.toml").is_file())
+        self.assertFalse((config_dir / "fish").exists())
+        config.write_text('[data]\ndisabledTools = ["typo"]\n')
+        result = self.run_install("--links-only", success=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Unknown disabledTools entry", result.stderr)
+
+    @unittest.skipUnless(shutil.which("chezmoi"), "requires chezmoi")
+    def test_withdraw_disabled_tools_and_restore(self):
+        config = self.user_dir / ".config/chezmoi/chezmoi.toml"
+        self.env["XDG_CONFIG_HOME"] = str(config.parent.parent)
+        config.parent.mkdir(parents=True)
+        config.write_text('[data]\ndisabledTools = []\n')
+        self.run_install("--links-only")
+
+        paths = [".zprofile", ".zshrc", ".zshrc.linux", ".zshrc.macos",
+                 ".config/zed/settings.json", ".config/starship.toml",
+                 ".config/starship/starship.seth.toml", ".config/fish/config.fish"]
+        originals = {p: (self.user_dir / p).read_bytes() for p in paths}
+        keep = [".zshrc.local", ".zsh_history", ".config/fish/config-linux.fish",
+                ".config/fish/config-local.fish", ".config/fish/fish_variables"]
+        for name in keep[1:]:
+            (self.user_dir / name).write_text("personal edits\n")
+        personal = {p: (self.user_dir / p).read_bytes() for p in keep}
+        # A replaced file and a redirected directory must not be followed.
+        bat = self.user_dir / ".config/bat/config"
+        bat.rename(self.root / "bat-config")
+        bat.symlink_to(self.root / "bat-config")
+        eza = self.user_dir / ".config/eza"
+        eza.rename(self.root / "eza")
+        eza.symlink_to(self.root / "eza", target_is_directory=True)
+        config.write_text('[data]\ndisabledTools = ["zsh", "zed", "starship", "fish", "bat", "eza"]\n')
+
+        def chezmoi(*args, answers=""):
+            result = subprocess.run(["chezmoi", "--source", str(self.repo), "--no-pager", "--no-tty", *args],
+                                    env=self.env, capture_output=True, text=True, input=answers)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            return result
+
+        self.assertIn(".config/zed/settings.json", chezmoi("diff", "-i", "scripts").stdout)
+        chezmoi("apply", "--dry-run")
+        chezmoi("apply", str(self.user_dir / ".gitconfig"))
+        self.assertTrue(all((self.user_dir / p).exists() for p in originals))
+        backups = self.user_dir / ".local/state/dotfiles"
+        self.assertFalse(backups.exists())
+        chezmoi("apply")
+        chezmoi("apply")
+        backup, = backups.glob("disabled-*")
+        for path, content in originals.items():
+            self.assertFalse((self.user_dir / path).exists(), path)
+            self.assertEqual((backup / path).read_bytes(), content)
+        self.assertFalse((self.user_dir / ".config/zed").exists())
+        self.assertFalse((self.user_dir / ".config/starship").exists())
+        for path, content in personal.items():
+            self.assertEqual((self.user_dir / path).read_bytes(), content)
+        self.assertTrue(bat.is_symlink() and bat.is_file())
+        self.assertTrue(eza.is_symlink() and (eza / "theme.yml").is_file())
+        self.assertNotIn("withdraw", chezmoi("status").stdout)
+        config.write_text('[data]\ndisabledTools = ["fish", "bat", "eza"]\n')
+        # chezmoi asks before recreating previously deployed paths now missing.
+        chezmoi("apply", answers="overwrite\n" * 12)
+        for path, content in originals.items():
+            if not path.startswith(".config/fish/"):
+                self.assertEqual((self.user_dir / path).read_bytes(), content)
+
     @unittest.skipUnless(shutil.which("chezmoi") and shutil.which("delta"), "requires chezmoi and delta")
     def test_delta_uses_bat_theme_and_preserves_patch_lines(self):
         (self.bin / "delta").symlink_to(shutil.which("delta"))
@@ -115,7 +217,6 @@ class InstallerTests(unittest.TestCase):
         result = self.run_install(code='OS=linux; DRY_RUN=true; install_packages')
         self.assertNotIn("--cask", result.stdout)
         result = self.run_install(code='OS=macos; DRY_RUN=true; install_packages')
-        self.assertIn("--cask ghostty", result.stdout)
         self.assertIn("--cask zed", result.stdout)
 
     def test_unknown_option_fails_before_writes(self):

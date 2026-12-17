@@ -1,0 +1,46 @@
+{{- $roots := list -}}
+{{- range $tool := get . "disabledTools" | default list -}}
+  {{- $roots = concat $roots (index $.toolPaths $tool) -}}
+{{- end -}}
+{{- $plan := dict -}}
+{{- if $roots -}}
+  {{- /* Render without tool opt-outs, keeping platform rules and template expansion.
+         The outer apply holds the real state lock. Dump only needs a read-only view. */ -}}
+  {{- $targets := output .chezmoi.executable "--source" .chezmoi.config.sourceDir
+      "--destination" .chezmoi.destDir "--config" .chezmoi.configFile
+      "--persistent-state" (joinPath .chezmoi.cacheDir "withdraw-preview.boltdb")
+      "--override-data" "{\"disabledTools\":[]}" "dump" "--include=files,symlinks" "--format=json" | fromJson -}}
+  {{- range $name, $entry := $targets -}}
+    {{- $path := replace "\\" "/" $name -}}
+    {{- $root := "" -}}
+    {{- range $roots -}}
+      {{- if or (eq . $path) (hasPrefix (printf "%s/" .) $path) -}}
+        {{- $root = . -}}
+        {{- break -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if not $root }}{{ continue }}{{ end -}}
+
+    {{- /* Do not traverse a symlinked parent, even when its contents match. */ -}}
+    {{- $dir := $.chezmoi.destDir -}}
+    {{- range initial (splitList "/" $path) -}}
+      {{- $dir = joinPath $dir . -}}
+      {{- $info := lstat $dir -}}
+      {{- if or (not $info) (ne $info.type "dir") -}}
+        {{- $dir = "" -}}
+        {{- break -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if not $dir }}{{ continue }}{{ end -}}
+
+    {{- $file := joinPath $.chezmoi.destDir $path -}}
+    {{- with lstat $file -}}
+      {{- if and (eq .type "file") (eq $entry.type "file") (eq (include $file) $entry.contents) -}}
+        {{- $_ := set $plan $path (dict "root" $root "hash" (sha256sum $entry.contents)) -}}
+      {{- else if and (eq $.chezmoi.os "windows") (eq .type "symlink") (eq $entry.type "symlink") -}}
+        {{- $_ := set $plan $path (dict "root" $root "link" $entry.linkname) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $plan | toJson -}}

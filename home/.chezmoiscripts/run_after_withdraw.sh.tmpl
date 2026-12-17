@@ -1,0 +1,43 @@
+{{- if ne .chezmoi.os "windows" -}}
+{{- $plan := includeTemplate ".chezmoitemplates/withdraw.json.tmpl" . | fromJson -}}
+{{- if $plan -}}
+#!/bin/sh
+set -eu
+umask 077
+cd {{ .chezmoi.destDir | shellQuote }}
+home=$(pwd -P)
+backup=
+withdraw() {
+    file=$1
+    root=$2
+    expected=$3
+    dir=${file%/*}
+    [ "$dir" != "$file" ] || dir=.
+    [ -f "$file" ] && [ ! -L "$file" ] || return 0
+    [ "$dir" = . ] || [ "$(cd "$dir" && pwd -P)" = "$home/$dir" ] || return 0
+    if command -v sha256sum >/dev/null 2>&1; then
+        actual=$(sha256sum < "$file")
+    else
+        actual=$(shasum -a 256 < "$file")
+    fi
+    [ "${actual%% *}" = "$expected" ] || return 0
+
+    if [ -z "$backup" ]; then
+        mkdir -p .local/state/dotfiles
+        backup=$(mktemp -d "$home/.local/state/dotfiles/disabled-XXXXXXXX")
+        printf 'Backing up disabled configurations to %s\n' "$backup"
+    fi
+    mkdir -p "$backup/$dir"
+    mv "$file" "$backup/$file"
+    printf 'Withdrew %s\n' "$file"
+    # Stop at the tool's root. Never remove shared parents or nonempty directories.
+    while [ "$file" != "$root" ] && [ "$dir" != . ] && rmdir "$dir" 2>/dev/null; do
+        [ "$dir" != "$root" ] || break
+        dir=${dir%/*}
+    done
+}
+{{ range $path, $item := $plan -}}
+withdraw {{ $path | shellQuote }} {{ $item.root | shellQuote }} {{ $item.hash | shellQuote }}
+{{ end -}}
+{{- end -}}
+{{- end -}}

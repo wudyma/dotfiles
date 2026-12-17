@@ -55,7 +55,7 @@ class ShellTests(unittest.TestCase):
             stub.chmod(0o755)
         self.env = dict(os.environ, HOME=str(self.root), XDG_CONFIG_HOME=str(self.config),
                         XDG_DATA_HOME=str(self.root / 'data'), XDG_CACHE_HOME=str(self.root / 'cache'),
-                        PATH=f'{self.bin}:/usr/bin:/bin', TERM='xterm-ghostty',
+                        PATH=f'{self.bin}:/usr/bin:/bin', TERM='screen-256color',
                         LANG='C', LC_CTYPE='C',
                         DOTFILES_TEST_MARKER=str(self.marker), ZDOTDIR=str(self.root / 'zsh'))
         for name in ('ZSH', 'ZSH_CUSTOM', 'BASH_ENV', 'ENV', 'TMUX', 'CI', 'LC_ALL'):
@@ -86,12 +86,12 @@ class ShellTests(unittest.TestCase):
 
     def test_fish_noninteractive_only_sets_environment(self):
         result = self.run_shell('fish', 'source "$XDG_CONFIG_HOME/fish/config.fish"; printf "%s %s" "$TERM" "$EDITOR"')
-        self.assertEqual(result.stdout, 'xterm-ghostty nvim')
+        self.assertEqual(result.stdout, 'screen-256color nvim')
         self.assertFalse(self.marker.exists())
 
     def test_zsh_noninteractive_only_sets_environment(self):
         result = self.run_shell('zsh', 'source "$ZDOTDIR/.zshrc"; printf "%s %s" "$TERM" "$EDITOR"')
-        self.assertEqual(result.stdout, 'xterm-ghostty nvim')
+        self.assertEqual(result.stdout, 'screen-256color nvim')
         self.assertFalse(self.marker.exists())
 
     def test_shells_preserve_locale_and_local_environment_overrides(self):
@@ -138,6 +138,7 @@ class ShellTests(unittest.TestCase):
         for name, body in {
             'chezmoi': 'case "$*" in\n'
                        '  status) echo status ;;\n'
+                       '  execute-template*) echo inventory ;;\n'
                        '  "git -- rev-parse --show-toplevel") echo "$HOME/my dots" ;;\n'
                        '  *) exit 1 ;;\nesac\n',
             'lazygit': 'printf "%s\\n" "$@"\n',
@@ -150,9 +151,9 @@ class ShellTests(unittest.TestCase):
             ('zsh', 'source "$ZDOTDIR/.zshrc"'),
         ):
             with self.subTest(shell=shell):
-                # Zsh parses the entire -c string before sourcing the aliases.
-                result = self.run_shell(shell, startup + "\neval 'cm status'\ncmg log", interactive=True)
-                self.assertEqual(result.stdout.splitlines(), ['status', '-p', str(self.root / 'my dots'), 'log'])
+                result = self.run_shell(shell, startup + "\ncm status\ncm tools\ncmg log", interactive=True)
+                self.assertEqual(result.stdout.splitlines(),
+                                 ['status', 'inventory', '-p', str(self.root / 'my dots'), 'log'])
 
     def test_zsh_directory_picker_preserves_special_characters(self):
         # Exercise the widget's directory collection without running a real ZLE.
@@ -201,15 +202,16 @@ class ShellTests(unittest.TestCase):
         self.assertIn('_fzf_search_history', result.stdout)
         for key in ('ctrl-o', 'ctrl-t'):
             self.assertIn(f'bind {key} _fzf_search_directory', result.stdout)
-        self.assertIn('TERM=xterm-ghostty', result.stdout)
+        self.assertIn('TERM=screen-256color', result.stdout)
         self.assertFalse(self.marker.exists())
         self.assertNotIn('Unknown command', result.stderr)
 
-    def test_fish_omz_commands(self):
-        omz = Path(os.environ.get('ZSH', Path.home() / '.oh-my-zsh'))
-        if not (omz / 'oh-my-zsh.sh').is_file() or not shutil.which('zsh'):
-            self.skipTest('Zsh and an OMZ checkout are required')
-        self.env.update(ZSH=str(omz), TERM='xterm-256color')
+    def test_fish_shortcuts_without_zsh(self):
+        # Even when a plugin checkout exists, Fish must never call Zsh.
+        (self.root / '.oh-my-zsh').mkdir()
+        (self.root / '.oh-my-zsh/oh-my-zsh.sh').touch()
+        (self.bin / 'zsh').symlink_to(self.bin / 'sudo')
+        self.env.update(TERM='xterm-256color')
         for name in ('git', 'starship', 'zoxide'):
             (self.bin / name).unlink()
         subprocess.run(['git', 'init', '-q', '-b', 'main', str(self.root)], check=True)
@@ -218,62 +220,39 @@ class ShellTests(unittest.TestCase):
         self.env['ARGUMENT'] = argument
         archive = self.root / 'sample.txt.gz'
         archive.write_bytes(gzip.compress(b'archive contents'))
-        # Supply harmless browser/clipboard backends and capture their output.
-        for name in ('xdg-open', 'xsel', 'pbcopy', 'pbpaste', 'open'):
-            tool = self.bin / name
-            tool.write_text('#!/bin/sh\ncase "$0" in *open) printf "%s" "$1" > "$HOME/url";; '
-                            '*) cat > "$HOME/clipboard";; esac\n')
-            tool.chmod(0o755)
-        self.env.update(DISPLAY=':test', WAYLAND_DISPLAY='', BROWSER=str(self.bin / 'xdg-open'))
+        browser = self.bin / 'xdg-open'
+        browser.write_text('#!/bin/sh\nprintf "%s" "$1" > "$HOME/url"\n')
+        browser.chmod(0o755)
+        self.env.update(BROWSER=str(browser))
         result = self.run_shell('fish', '''
             set -p fish_function_path "$XDG_CONFIG_HOME/fish/functions"
             source "$XDG_CONFIG_HOME/fish/config.fish"
+            function fish_clipboard_copy
+                command cat > "$HOME/clipboard"
+            end
             cd "$HOME/config"; grt; and test "$PWD" = "$HOME"; or exit 1
             ga -- "$ARGUMENT"; and git ls-files --error-unmatch -- "$ARGUMENT"; or exit 2
             mkcd "$HOME/picked directory"; and test "$PWD" = "$HOME/picked directory"; or exit 3
             copypath "$ARGUMENT"; or exit 4
             google 'two words'; or exit 5
             x "$HOME/sample.txt.gz"; or exit 6
+            functions -q omz; and exit 7
+            functions -q omz_run; and exit 8
+            gst --short; or exit 9
+            test (git_main_branch) = main; or exit 10
             functions -q gst gca! gtl gccd copyfile web_search
         ''', interactive=True)
         self.assertEqual((self.root / 'picked directory/sample.txt').read_bytes(), b'archive contents')
         self.assertIn(argument, result.stdout)
         self.assertEqual((self.root / 'clipboard').read_text(), str(self.root / 'picked directory' / argument))
         self.assertEqual((self.root / 'url').read_text(), 'https://www.google.com/search?q=two+words')
-
-    def test_fish_exposes_configured_zsh_commands(self):
-        omz = Path(os.environ.get('ZSH', Path.home() / '.oh-my-zsh'))
-        if not (omz / 'oh-my-zsh.sh').is_file() or not shutil.which('zsh'):
-            self.skipTest('Zsh and an OMZ checkout are required')
-        self.env.update(ZSH=str(omz), ZSH_CACHE_DIR=str(self.root / 'omz-cache'))
-        for name in ('git', 'starship', 'zoxide'):
-            (self.bin / name).unlink()
-        inventory = self.run_shell('zsh', '''
-            source "$ZDOTDIR/.zshrc"
-            zmodload zsh/parameter
-            print -rl -- ${(k)aliases} ${(k)galiases}
-            for name in ${(k)functions}; do
-                [[ $name != _* && $functions_source[$name] == */plugins/*/*.plugin.zsh ]] && print -r -- "$name"
-            done
-            true
-        ''', interactive=True)
-        names = self.root / 'zsh-commands'
-        names.write_text(inventory.stdout)
-        self.run_shell('fish', '''
-            source "$XDG_CONFIG_HOME/fish/config.fish"
-            while read -l name
-                type -q -- $name; or abbr -q -- $name; or begin
-                    echo "Missing Zsh command $name" >&2
-                    exit 1
-                end
-            end < "$HOME/zsh-commands"
-        ''', interactive=True)
+        self.assertFalse(self.marker.exists(), result.stderr)
 
     def test_zsh_without_omz_starts_offline(self):
         for name in ('starship', 'zoxide'):
             (self.bin / name).unlink()
         result = self.run_shell('zsh', 'source "$ZDOTDIR/.zshrc"; printf "%s" "$TERM"', interactive=True)
-        self.assertEqual(result.stdout, 'xterm-ghostty')
+        self.assertEqual(result.stdout, 'screen-256color')
         self.assertFalse(self.marker.exists())
         self.assertFalse((self.root / '.oh-my-zsh').exists())
 

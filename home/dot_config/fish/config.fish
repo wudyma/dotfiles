@@ -30,7 +30,7 @@ set -gx EZA_CONFIG_DIR "$__fish_config_dir/../eza"
 
 set -gx EDITOR nvim
 
-# Match the local Zsh highlighter using Fish's native token classes.
+# Use Fish's native highlighting and history suggestions.
 if status is-interactive
     set -g fish_color_command green
     set -g fish_color_error red --bold
@@ -64,7 +64,14 @@ if type -q eza
     alias lla "ll -a"
 end
 alias g git
-alias cm chezmoi
+function cm --wraps chezmoi
+    if test (count $argv) -eq 1; and test "$argv[1]" = tools
+        chezmoi execute-template '{{ template "tools" . }}'
+    else
+        chezmoi $argv
+    end
+end
+complete -c cm -n __fish_use_subcommand -a tools -d 'List dotfiles tools and configuration paths'
 function cmg --wraps lazygit --description 'Open the chezmoi repository in Lazygit'
     set -l repo (chezmoi git -- rev-parse --show-toplevel); or return
     lazygit -p "$repo" $argv
@@ -76,42 +83,41 @@ if type -q bat
     alias cat bat
 end
 
-# Use the same installed OMZ command plugins as Zsh.
-set -l omz_root "$HOME/.oh-my-zsh"
-set -q ZSH; and set omz_root "$ZSH"
-if type -q zsh; and test -f "$omz_root/oh-my-zsh.sh"
-    command zsh -f "$__fish_config_dir/omz.zsh" --fish-definitions | source
-    # Administrative commands operate on the configured Zsh installation.
-    for tool in omz omz_diagnostic_dump upgrade_oh_my_zsh uninstall_oh_my_zsh spectrum_ls spectrum_bls
-        function $tool --inherit-variable tool
-            command zsh -ic '"$0" "$@"' $tool $argv
-        end
+source "$config_dir/git-shortcuts.fish"
+alias x extract
+alias take mkcd
+alias google 'web_search google'
+alias ddg 'web_search duckduckgo'
+alias github 'web_search github'
+alias bing 'web_search bing'
+alias baidu 'web_search baidu'
+alias scholar 'web_search scholar'
+alias youtube 'web_search youtube'
+
+abbr -a -- md 'mkdir -p'
+abbr -a -- rd rmdir
+abbr -a -- _ sudo
+alias l 'ls -lah'
+alias lsa 'ls -lah'
+abbr -a -- - 'cd -'
+for depth in 2 3 4 5
+    set -l dots (string repeat -n (math $depth + 1) .)
+    set -l parents (string repeat -n $depth '../' | string trim -r -c /)
+    abbr -a --position anywhere -- $dots $parents
+end
+for index in 1 2 3 4 5 6 7 8 9
+    function $index --inherit-variable index
+        set -l offset (math 0 - $index)
+        set -q dirprev[$offset]; or return 1
+        cd -- "$dirprev[$offset]"
     end
-    abbr -a -- md 'mkdir -p'
-    abbr -a -- rd rmdir
-    abbr -a -- _ sudo
-    alias l 'ls -lah'
-    alias lsa 'ls -lah'
-    abbr -a -- - 'cd -'
-    for depth in 2 3 4 5
-        set -l dots (string repeat -n (math $depth + 1) .)
-        set -l parents (string repeat -n $depth '../' | string trim -r -c /)
-        abbr -a --position anywhere -- $dots $parents
-    end
+end
+function d --description 'Show numbered recent directories'
+    printf '0\t%s\n' "$PWD"
     for index in 1 2 3 4 5 6 7 8 9
-        function $index --inherit-variable index
-            set -l offset (math 0 - $index)
-            set -q dirprev[$offset]; or return 1
-            cd -- "$dirprev[$offset]"
-        end
-    end
-    function d --description 'Show numbered recent directories'
-        printf '0\t%s\n' "$PWD"
-        for index in (seq 9)
-            set -l offset (math 0 - $index)
-            set -q dirprev[$offset]; or break
-            printf '%d\t%s\n' $index "$dirprev[$offset]"
-        end
+        set -l offset (math 0 - $index)
+        set -q dirprev[$offset]; or break
+        printf '%d\t%s\n' $index "$dirprev[$offset]"
     end
 end
 

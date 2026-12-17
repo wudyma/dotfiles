@@ -4,6 +4,8 @@ set -euo pipefail
 DRY_RUN=false
 LINKS_ONLY=false
 PLUGINS_ONLY=false
+ZSH_DISABLED=false
+FISH_DISABLED=false
 FAILURES=()
 
 parse_args() {
@@ -131,11 +133,17 @@ ensure_homebrew() {
 install_packages() {
     header "Installing packages via Homebrew"
 
+    if command -v chezmoi >/dev/null 2>&1; then
+        local disabled
+        disabled=$(chezmoi --source "$DOTFILES_DIR" execute-template '{{ get . "disabledTools" | default list | join " " }}') || return 1
+        case " $disabled " in *" zsh "*) ZSH_DISABLED=true ;; esac
+        case " $disabled " in *" fish "*) FISH_DISABLED=true ;; esac
+    fi
     install_package_manifest --formula "$DOTFILES_DIR/install/packages/formulae.txt"
     if [ "$OS" = macos ]; then
         install_package_manifest --cask "$DOTFILES_DIR/install/packages/macos-casks.txt"
     else
-        info "Install Ghostty and Zed using your Linux distribution's supported packages."
+        info "Install Zed using your Linux distribution's supported packages."
     fi
 }
 
@@ -143,6 +151,8 @@ install_package_manifest() {
     local kind="$1" manifest="$2" pkg
     while IFS= read -r pkg || [ -n "$pkg" ]; do
         case "$pkg" in ''|\#*) continue ;; esac
+        if [[ "$pkg" == zsh ]] && $ZSH_DISABLED; then continue; fi
+        if [[ "$pkg" == fish ]] && $FISH_DISABLED; then continue; fi
         if $DRY_RUN; then
             info "[dry-run] brew install $kind $pkg"
         elif brew list "$kind" "$pkg" &>/dev/null; then
@@ -281,6 +291,7 @@ post_install() {
     maybe mkdir -p ~/repos
 
     # Set fish as default shell
+    if $FISH_DISABLED; then return; fi
     local fish_bin
     fish_bin="$(command -v fish 2>/dev/null || echo "")"
     if [ -n "$fish_bin" ] && [ "${SHELL:-}" != "$fish_bin" ]; then
@@ -365,7 +376,7 @@ main() {
     install_nerd_font
     install_recommended_tools
     apply_dotfiles
-    install_plugins
+    if ! $ZSH_DISABLED; then install_plugins; fi
     post_install
     finish
 }
