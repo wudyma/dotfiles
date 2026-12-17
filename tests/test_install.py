@@ -1,6 +1,7 @@
 """Installer regression tests. All writes stay inside temporary directories."""
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -67,6 +68,31 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(target.read_bytes(), (self.repo / "home/dot_config" / name).read_bytes())
         self.assertFalse((self.user_dir / "AppData").exists())
         self.assertEqual((self.user_dir / ".ssh/sockets").stat().st_mode & 0o777, 0o700)
+
+    @unittest.skipUnless(shutil.which("chezmoi") and shutil.which("delta"), "requires chezmoi and delta")
+    def test_delta_uses_bat_theme_and_preserves_patch_lines(self):
+        (self.bin / "delta").symlink_to(shutil.which("delta"))
+        self.env["XDG_CONFIG_HOME"] = str(self.user_dir / ".config")
+        self.run_install("--links-only")
+        env = dict(self.env, GIT_CONFIG_NOSYSTEM="1", COLORTERM="truecolor")
+        env.pop("GIT_CONFIG_GLOBAL", None)
+        env.pop("DELTA_FEATURES", None)
+
+        def setting(key):
+            return subprocess.check_output(
+                [shutil.which("git"), "config", "--global", "--includes", "--get", key],
+                env=env, cwd=self.user_dir, text=True).strip()
+
+        self.assertEqual(setting("core.pager"), "delta")
+        theme = setting("delta.syntax-theme")
+        self.assertIn(f'--theme="{theme}"', (self.user_dir / ".config/bat/config").read_text())
+        config = (self.user_dir / ".config/lazygit/config.yml").read_text()
+        self.assertIn("delta --paging=never", config)
+        patch = "--- a/test.py\n+++ b/test.py\n@@ -1 +1 @@\n-print(1)\n+print(2)\n"
+        colored = subprocess.check_output(setting("interactive.diffFilter").split(),
+                                          input=patch, env=env, cwd=self.user_dir, text=True)
+        self.assertIn("\x1b[", colored)
+        self.assertEqual(re.sub(r"\x1b\[[0-9;]*[mK]", "", colored), patch)
 
     def test_plugins_dry_run_does_not_write_or_download(self):
         self.run_install("--plugins-only", "--dry-run")

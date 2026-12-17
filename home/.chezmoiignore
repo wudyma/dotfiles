@@ -5,11 +5,22 @@
 .config/ghostty
 .config/bat
 .config/eza
+.config/lazygit
 .config/yazi
 .config/zed
 {{ else }}
 AppData
 Documents
+{{ end }}
+
+{{ if or (ne .chezmoi.os "darwin") (env "XDG_CONFIG_HOME") (not (lookPath "delta")) }}
+Library
+{{ else }}
+.config/lazygit
+{{ end }}
+{{ if not (lookPath "delta") }}
+.config/lazygit
+AppData/Local/lazygit
 {{ end }}
 
 .DS_Store

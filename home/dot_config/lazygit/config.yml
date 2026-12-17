@@ -1,0 +1,5 @@
+git:
+  diffRenderers:
+    - command: delta --paging=never
+    - type: rawGit
+      name: Git

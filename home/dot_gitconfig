@@ -83,6 +83,7 @@
   smudge = git-lfs smudge -- %f
   required = true
   process = git-lfs filter-process
-# Optional machine-specific overrides; keep this include last.
 [include]
+  path = ~/.gitconfig.delta
+  # Optional machine-specific overrides must come last.
   path = ~/.gitconfig.local

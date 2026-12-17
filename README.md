@@ -174,9 +174,22 @@ their target commits. Removing a todo line stops the rebase with an error; use
 Machine-specific overrides go in `~/.gitconfig.local`, loaded last. For local SSH
 signature verification, maintain a trusted signers file outside this repository
 (each line: `email namespaces="git" ssh-ed25519 <public-key-data>`) and set
-`gpg.ssh.allowedSignersFile` to its path in that local config. Delta remains an
-optional CLI tool, without a configured pager. Review `.gitconfig` before reusing
-this repo under another identity.
+`gpg.ssh.allowedSignersFile` to its path in that local config. Review `.gitconfig`
+before reusing this repo under another identity.
+
+### Diff highlighting
+
+When `delta` is on PATH at apply time, chezmoi installs `~/.gitconfig.delta`
+and the Lazygit diff configuration. Git, Lazygit and the chezmoi pager above
+share Bat's Catppuccin Mocha syntax theme. Reapply after installing delta.
+
+- Git uses delta for paged output such as `git diff`, `git show` and `git log -p`.
+  Interactive patch selection (`git add -p`) uses color only. Use
+  `git --no-pager diff` to bypass delta. Piped Git output stays unchanged.
+- Lazygit's diff view starts with delta. Press `|` to switch between delta and
+  Git's built-in diff. This also works with `cmg` and Neovim's Snacks integration.
+- Run `delta --list-syntax-themes` to list themes. Set `syntax-theme` under
+  `[delta]` in `~/.gitconfig.local` to override the shared choice.
 
 chezmoi deploys `~/.claude/settings.json` and `~/.claude/CLAUDE.md` individually,
 preserving other files in `~/.claude`. These are personal settings: they expect

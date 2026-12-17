@@ -1,0 +1,25 @@
+{{ if lookPath "delta" -}}
+[core]
+  pager = delta
+[interactive]
+  diffFilter = delta --color-only --line-numbers=false
+[delta]
+  dark = true
+  syntax-theme = Catppuccin Mocha
+  line-numbers = true
+  keep-plus-minus-markers = true
+  # Blend Mocha red and green into the base for changed lines and words.
+  minus-style = "syntax #3e2e40"
+  minus-emph-style = "syntax #663e57"
+  plus-style = "syntax #32403d"
+  plus-emph-style = "syntax #4c614f"
+  line-numbers-minus-style = "#f38ba8"
+  line-numbers-plus-style = "#a6e3a1"
+  line-numbers-zero-style = "#9399b2"
+  line-numbers-left-style = "#6c7086"
+  line-numbers-right-style = "#6c7086"
+  file-style = "bold #89b4fa"
+  file-decoration-style = "#89b4fa ul"
+  hunk-header-line-number-style = "#89b4fa"
+  hunk-header-decoration-style = "#6c7086 box"
+{{ end -}}
