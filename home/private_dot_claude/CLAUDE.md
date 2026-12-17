@@ -1,64 +1,19 @@
-# Dotfiles — Claude Code Configuration
+# Tool preferences
 
-This repo manages the Claude Code CLI configuration (settings.json, hooks, etc.) as well as shell configs, ghostty, zed, and other tools.
+- Use uv for all Python work. Run scripts with `uv run script.py`, inline Python with `uv run python`, and commands with `uv run` or `uvx`. Manage environments and packages with `uv venv`, `uv sync`, `uv add` or `uv pip`. For standalone commands with a read-only cache, use `uv run --no-cache --no-project python`.
+- Use Bun for all Node.js, JavaScript and TypeScript work. Use `bun run` for scripts, `bun install` or `bun add` for dependencies and `bunx --bun` for one-off tools. Preserve the project's lockfiles.
+- Use the authenticated `gh` CLI for GitHub account and repository API operations. Check the active account before using private data or making changes. Keep credentials out of files in the project and out of command output.
+- Pass these preferences to delegated agents and apply them to commands in examples and skills.
 
-## Tooling conventions
+## GitHub access
 
-### Python → uv
+- Default to read-only operations. Before a push, publication, deletion, permission change or other remote write, require explicit user authorization covering this target and action. A commit request covers only the local commit. Apply this to Git, gh, APIs, scripts, skills and delegated work. Do not bypass approval through another tool.
+- Verify the active GitHub account, repository and destination first. Stop on an unexpected account, remote, privilege or visibility change. Never print credentials, inspect token contents, pass them to untrusted code or include them in Git, logs or unencrypted backups.
+- Treat downloaded code and project installation hooks as untrusted until reviewed. Inspect first. For a standalone untrusted script use `~/.local/bin/agent-isolate FILE` with no secrets in its input. If isolation is unavailable, do not run it on the host. Do not execute untrusted projects with a signed-in home directory or agent socket exposed.
 
-When writing or running Python scripts, or when installing Python packages, **always use `uv`**:
+## Claude Code and dotfiles
 
-- `uv run script.py` — execute a Python script (not `python script.py`)
-- `uv run python script.py` — if you need explicit `python` invocation
-- `uv pip install <package>` — install packages (not `pip install`)
-- `uv add <package>` — add a dependency to a project
-- `uv init` — create a new Python project
-- `uv venv` — create a virtual environment
-
-**Why:** uv is significantly faster than pip/venv, handles Python version management, and provides a unified interface for package and project management.
-
-### Node.js / JavaScript / TypeScript → bun
-
-When writing or running Node.js/JavaScript/TypeScript scripts, or when installing npm packages, **always use `bun`**:
-
-- `bun run script.js` — execute a JS/TS script (not `node script.js`)
-- `bun install` — install dependencies (not `npm install`)
-- `bun add <package>` — add a dependency (not `npm install <package>`)
-- `bun add -d <package>` — add a dev dependency
-- `bun x <package>` — run a one-off package (not `npx`)
-- `bun test` — run tests
-- `bun init` — create a new project
-
-**Why:** bun is significantly faster than node/npm, natively runs TypeScript without extra setup, and provides an all-in-one toolkit.
-
-### Fallback / not installed
-
-Both `uv` and `bun` are currently installed. If either is missing at runtime:
-
-1. **Stop immediately** and tell the user: "`uv` (or `bun`) is not installed. Please install it first."
-2. Offer the install command:
-   - `uv`: `curl -LsSf https://astral.sh/uv/install.sh | sh`
-   - `bun`: `curl -fsSL https://bun.sh/install | bash`
-3. **Never** fall back to `python`/`pip` or `node`/`npm`/`npx` — always prefer installing the correct tool.
-
-## Project structure
-
-```
-~/.dotfiles/
-  home/private_dot_claude/           # Claude Code config (this directory)
-    settings.json   # Claude Code settings (Starship native statusline)
-    CLAUDE.md       # You are here
-  home/dot_zshrc    # Deployed to ~/.zshrc by chezmoi
-  home/dot_config/
-    ghostty/        # Ghostty terminal config
-    nvim/           # Neovim (wudyma, vim.pack)
-    zed/            # Zed editor config
-    starship.toml   # Starship prompt
-```
-
-## When modifying settings.json
-
-- This repo's `settings.json` mirrors `~/.claude/settings.json`
-- Changes here should be committed and pushed as dotfiles changes
-- Use the `update-config` skill if the user asks to modify Claude Code configuration
-- The statusline uses Starship's native `claude-code` module — configure via `starship.toml`
+- For changes to Claude Code settings, use the `update-config` skill when available. Keep credentials and machine-specific permissions local.
+- chezmoi deploys `CLAUDE.md` and `settings.json` from `~/.dotfiles/home/private_dot_claude/` to `~/.claude/`. Compare the two copies before editing and preserve local changes. Preview and apply only the requested files using their destination paths, for example `chezmoi diff ~/.claude/CLAUDE.md` and `chezmoi apply ~/.claude/CLAUDE.md`.
+- Check `cm tools` in interactive Fish or Zsh for the current configuration groups. In other shells, run `chezmoi execute-template '{{ template "tools" . }}'`. To disable a tool on one machine, edit `disabledTools` under `[data]` in that machine's chezmoi configuration.
+- Keep Fish independent of Zsh and Oh My Zsh. Use native Fish functions and completions for Fish shortcuts.
