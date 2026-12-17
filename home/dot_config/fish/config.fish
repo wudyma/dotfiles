@@ -64,6 +64,11 @@ if type -q eza
     alias lla "ll -a"
 end
 alias g git
+alias cm chezmoi
+function cmg --wraps lazygit --description 'Open the chezmoi repository in Lazygit'
+    set -l repo (chezmoi git -- rev-parse --show-toplevel); or return
+    lazygit -p "$repo" $argv
+end
 alias c claude
 alias claude-yolo "claude --dangerously-skip-permissions"
 command -qv nvim && alias vim nvim

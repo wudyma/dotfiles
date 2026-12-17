@@ -132,6 +132,28 @@ class ShellTests(unittest.TestCase):
                     functions = result.stdout.split('FUNCTIONS\n')[1].splitlines()
                     self.assertEqual(len(functions), len(set(functions)), functions)
 
+    def test_chezmoi_shortcuts(self):
+        for name in ('starship', 'zoxide'):
+            (self.bin / name).unlink()
+        for name, body in {
+            'chezmoi': 'case "$*" in\n'
+                       '  status) echo status ;;\n'
+                       '  "git -- rev-parse --show-toplevel") echo "$HOME/my dots" ;;\n'
+                       '  *) exit 1 ;;\nesac\n',
+            'lazygit': 'printf "%s\\n" "$@"\n',
+        }.items():
+            stub = self.bin / name
+            stub.write_text('#!/bin/sh\n' + body)
+            stub.chmod(0o755)
+        for shell, startup in (
+            ('fish', 'source "$XDG_CONFIG_HOME/fish/config.fish"'),
+            ('zsh', 'source "$ZDOTDIR/.zshrc"'),
+        ):
+            with self.subTest(shell=shell):
+                # Zsh parses the entire -c string before sourcing the aliases.
+                result = self.run_shell(shell, startup + "\neval 'cm status'\ncmg log", interactive=True)
+                self.assertEqual(result.stdout.splitlines(), ['status', '-p', str(self.root / 'my dots'), 'log'])
+
     def test_zsh_directory_picker_preserves_special_characters(self):
         # Exercise the widget's directory collection without running a real ZLE.
         directory = self.root / 'project [draft] with spaces'

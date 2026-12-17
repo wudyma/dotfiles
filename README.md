@@ -46,9 +46,24 @@ directories. On subsequent runs, the installers ask before overwriting conflicts
 
 ### Everyday use
 
-For a checkout at `~/.dotfiles`, set `sourceDir = "~/.dotfiles"` in the local
-chezmoi configuration. Alternatively, pass `--source ~/.dotfiles` on each command.
-Review and apply changes with:
+For a checkout at `~/.dotfiles`, use these settings in
+`~/.config/chezmoi/chezmoi.toml`. Keep any existing machine-specific settings.
+Omit the `[diff]` section on machines without delta.
+
+```toml
+sourceDir = "~/.dotfiles"
+
+[edit]
+    command = "nvim"
+
+[diff]
+    pager = "delta"
+    pagerArgs = ["--line-numbers"]
+```
+
+In Fish and Zsh, `cm` runs chezmoi and `cmg` opens its Git repository in Lazygit.
+Use `cm status` and `cm diff` to preview deployment changes. Use
+`cm diff --no-pager` for a plain patch. To edit and apply a change, run
 
 ```sh
 chezmoi edit ~/.config/bat/config

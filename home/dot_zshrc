@@ -65,6 +65,12 @@ command -v nvim >/dev/null 2>&1 && alias vim="nvim"
 
 # Utility aliases shared with fish
 alias g="git"
+alias cm="chezmoi"
+function cmg() {
+    local repo
+    repo=$(chezmoi git -- rev-parse --show-toplevel) || return
+    lazygit -p "$repo" "$@"
+}
 alias c="claude"
 alias "claude-yolo"="claude --dangerously-skip-permissions"
 

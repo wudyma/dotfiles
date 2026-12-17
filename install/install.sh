@@ -249,7 +249,7 @@ install_recommended_tools() {
     header "Installing recommended CLI tools"
 
     local recs=()
-    command -v delta &>/dev/null || recs+=("delta")
+    command -v delta &>/dev/null || recs+=("git-delta")
     command -v dust  &>/dev/null || recs+=("dust")
     command -v duf   &>/dev/null || recs+=("duf")
     command -v btm   &>/dev/null || recs+=("bottom")
