@@ -6,6 +6,7 @@ import re
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import tomllib
 import unittest
@@ -92,6 +93,34 @@ class ConfigTests(unittest.TestCase):
             for name in ('SSH_CONNECTION', 'SSH_CLIENT', 'SSH_TTY'):
                 env.pop(name, None)
             self.assertEqual(run('starship', 'module', 'hostname').stdout, '')
+
+    @unittest.skipUnless(shutil.which('nvim'), 'Neovim is not installed')
+    def test_neovim_clipboard_selection(self):
+        options = REPO / 'home/dot_config/nvim/lua/wudyma/config/options.lua'
+        with tempfile.TemporaryDirectory(prefix='dotfiles-clipboard-') as root:
+            env = dict(os.environ, HOME=root, XDG_CONFIG_HOME=root, XDG_DATA_HOME=root,
+                       XDG_STATE_HOME=root, XDG_CACHE_HOME=root, OPTIONS_PATH=str(options))
+            for name in ('TERM_PROGRAM', 'SSH_TTY', 'SSH_CONNECTION', 'PROVIDER_OVERRIDE'):
+                env.pop(name, None)
+            for session, expected in (
+                ({}, 'auto'),
+                ({'TERM_PROGRAM': 'rex'}, 'osc52' if sys.platform == 'linux' else 'auto'),
+                ({'SSH_TTY': '/dev/pts/1'}, 'osc52'),
+                ({'SSH_CONNECTION': '192.0.2.1 12345 192.0.2.2 22'}, 'osc52'),
+                ({'SSH_TTY': '/dev/pts/1', 'PROVIDER_OVERRIDE': 'tmux'}, 'tmux'),
+            ):
+                with self.subTest(session=session):
+                    result = subprocess.run([
+                        'nvim', '--headless', '-u', 'NONE', '-i', 'NONE', '-n',
+                        '-c', 'lua vim.g.clipboard = vim.env.PROVIDER_OVERRIDE; '
+                              'dofile(vim.env.OPTIONS_PATH); '
+                              'assert((vim.g.clipboard or "auto") == vim.env.EXPECTED, "clipboard provider"); '
+                              'assert(vim.tbl_contains(vim.opt.clipboard:get(), "unnamedplus"), "unnamedplus"); '
+                              'if vim.g.clipboard == "osc52" then '
+                              'assert(vim.fn["provider#clipboard#Executable"]() == "OSC 52") end',
+                        '-c', 'if !empty(v:errmsg) | cquit 1 | endif', '-c', 'qa!',
+                    ], env=dict(env, EXPECTED=expected, **session), capture_output=True, text=True, timeout=10)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     @unittest.skipUnless(shutil.which('nvim'), 'Neovim is not installed')
     def test_neovim_lua_syntax_and_options(self):
