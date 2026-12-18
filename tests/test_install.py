@@ -1,9 +1,13 @@
 """Installer regression tests. All writes stay inside temporary directories."""
+import hashlib
+import io
 import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
+import tarfile
 import tempfile
 import tomllib
 import unittest
@@ -32,7 +36,7 @@ class InstallerTests(unittest.TestCase):
             stub = self.bin / command
             stub.write_text('#!/bin/sh\necho unexpected-command >&2\nexit 97\n')
             stub.chmod(0o755)
-        self.env = dict(os.environ, HOME=str(self.user_dir),
+        self.env = dict(os.environ, HOME=str(self.user_dir), DOTFILES_SKIP_PDFJS="1",
                         PATH=f"{self.bin}:/usr/bin:/bin", SHELL="/bin/bash")
         self.env.pop("BASH_ENV", None)
         self.env.pop("ENV", None)
@@ -69,6 +73,46 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(target.read_bytes(), (self.repo / "home/dot_config" / name).read_bytes())
         self.assertFalse((self.user_dir / "AppData").exists())
         self.assertEqual((self.user_dir / ".ssh/sockets").stat().st_mode & 0o777, 0o700)
+
+    @unittest.skipUnless(sys.platform == "linux" and shutil.which("chezmoi"), "Linux and chezmoi only")
+    def test_standalone_preview_and_checked_assets(self):
+        # Exercise the real template and checksum handling without network or npm.
+        dest = self.user_dir
+        self.env.update(XDG_CONFIG_HOME=str(dest / ".config"), XDG_CACHE_HOME=str(dest / ".cache"))
+        self.run_install("--links-only")
+        skill = dest / ".agents/skills/remote-preview"
+        viewer = dest / ".local/share/remote-preview/pdfjs"
+        self.assertTrue((skill / "SKILL.md").is_file())
+        self.assertFalse(skill.is_symlink())
+        self.assertFalse(viewer.exists())
+        for cmd in ("preview", "pls", "ropen"):
+            self.assertTrue(os.access(dest / ".local/bin" / cmd, os.X_OK))
+        for name in ("live.py", "preview.py", "pls.py", "viewer.html", "viewer.css", "viewer.js"):
+            self.assertTrue((skill / "scripts" / name).is_file())
+        archive = self.root / "mock.tgz"
+        with tarfile.open(archive, "w:gz") as bundle:
+            for name in ("legacy/build/pdf.mjs", "legacy/build/pdf.worker.mjs", "cmaps/a.bcmap",
+                         "LICENSE", "ignored.js"):
+                entry = tarfile.TarInfo("package/" + name)
+                entry.size = 4
+                bundle.addfile(entry, io.BytesIO(b"test"))
+        source = self.repo / "home/.chezmoiexternal.toml"
+        manifest = re.sub(r'https://registry[^"]+', archive.as_uri(), source.read_text())
+        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+        self.env.pop("DOTFILES_SKIP_PDFJS")
+        args = ["chezmoi", "--source", str(self.repo), "--no-tty", "apply",
+                "--parent-dirs", str(viewer)]
+        for checksum in ("0" * 64, digest):
+            source.write_text(re.sub(r'[a-f0-9]{64}', checksum, manifest))
+            result = subprocess.run(args, cwd=self.root, env=self.env, capture_output=True, text=True)
+            if checksum != digest:
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse((viewer / "legacy/build/pdf.mjs").exists())
+            else:
+                self.assertEqual(result.returncode, 0, result.stderr)
+        for name in ("legacy/build/pdf.mjs", "legacy/build/pdf.worker.mjs", "cmaps/a.bcmap", "LICENSE"):
+            self.assertEqual((viewer / name).read_bytes(), b"test")
+        self.assertFalse((viewer / "ignored.js").exists())
 
     @unittest.skipUnless(shutil.which("chezmoi"), "requires chezmoi")
     def test_tool_inventory(self):
@@ -216,8 +260,10 @@ class InstallerTests(unittest.TestCase):
     def test_linux_skips_macos_casks(self):
         result = self.run_install(code='OS=linux; DRY_RUN=true; install_packages')
         self.assertNotIn("--cask", result.stdout)
+        self.assertIn("--formula pandoc", result.stdout)
         result = self.run_install(code='OS=macos; DRY_RUN=true; install_packages')
         self.assertIn("--cask zed", result.stdout)
+        self.assertNotIn("--formula pandoc", result.stdout)
 
     def test_unknown_option_fails_before_writes(self):
         result = self.run_install("--dryrun", success=False)

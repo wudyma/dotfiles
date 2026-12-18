@@ -185,6 +185,21 @@ Long listings show icons only when writing to a terminal.
 
 ## Live previews in Rex
 
+On Linux, chezmoi installs the [remote-preview skill](home/dot_agents/skills/remote-preview/SKILL.md),
+its viewer and the command wrappers. The full installer supplies uv, Python 3.11+
+and Pandoc. Run `preview --doctor` to check the viewer and the systemd user
+manager. The host needs a user bus and systemd-run with `--expand-environment`.
+For an existing installation, move any old skill symlink out of the way before
+applying. Keep the original source until old preview sessions expire.
+
+[The external manifest](home/.chezmoiexternal.toml) pins the PDF.js archive
+and its SHA256. Only the viewer modules, resources and licenses are extracted.
+After setting the source directory as described in [Everyday use](#everyday-use),
+run `chezmoi update` for normal updates. The first apply needs npm registry access.
+For offline configuration only, `DOTFILES_SKIP_PDFJS=1 chezmoi apply` skips
+the archive, as does `install/install.sh --links-only`. A later normal apply
+installs the assets. No package scripts run during extraction.
+
 Run `pls` or `pls path/to/folder` on Linux. Command-click an underlined
 filename in Rex on Mac, or tap it on iOS. Use `pls --links` for visible URLs
 if a terminal ignores OSC 8. Piped output defaults to plain names.
@@ -193,7 +208,7 @@ hidden files and symlinks from preview. Repeating the same listing reuses the
 original expiry (default two hours). Use `preview --stop .` to stop all
 listings of the current directory, or stop a specific unit from `preview --list`.
 
-On a Linux host with the Home remote-preview skill, run `preview report.pdf` to
+Run `preview report.pdf` on Linux to
 open a browser viewer over Rex forwarding. Saving a replacement at the same path
 refreshes the viewer. Use `preview --page 3 report.pdf`, `preview --snapshot report.pdf`,
 `preview --link report.pdf`, `preview --list`, or `preview --stop report.pdf`.

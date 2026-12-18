@@ -49,6 +49,10 @@ AppData/Local/lazygit
 
 {{ if eq .chezmoi.os "windows" }}
 .local/bin/preview
-.local/bin/pls
 .local/bin/ropen
+{{ end }}
+
+{{ if ne .chezmoi.os "linux" }}
+.agents/skills/remote-preview
+.local/bin/pls
 {{ end }}

@@ -27,6 +27,9 @@ parse_args() {
         err "Choose either --links-only or --plugins-only"
         exit 2
     fi
+    if $DRY_RUN || $LINKS_ONLY; then
+        export DOTFILES_SKIP_PDFJS=1
+    fi
     if $DRY_RUN; then
         echo "==> Dry-run mode — no changes will be made"
     fi
@@ -143,6 +146,7 @@ install_packages() {
     if [ "$OS" = macos ]; then
         install_package_manifest --cask "$DOTFILES_DIR/install/packages/macos-casks.txt"
     else
+        install_package_manifest --formula "$DOTFILES_DIR/install/packages/linux-formulae.txt"
         info "Install Zed using your Linux distribution's supported packages."
     fi
 }
@@ -188,6 +192,17 @@ install_extra_tools() {
             info "[dry-run] curl -LsSf https://astral.sh/uv/install.sh | sh"
         else
             curl -LsSf https://astral.sh/uv/install.sh | sh || failure "failed to install uv"
+        fi
+    fi
+
+    if [ "$OS" = linux ]; then
+        if $DRY_RUN; then
+            info "[dry-run] ensure Python 3.11+ for remote previews"
+        else
+            export PATH="$HOME/.local/bin:$PATH"
+            if ! uv python find --no-project --offline '>=3.11' >/dev/null 2>&1; then
+                uv python install 3.12 || failure "failed to install Python for remote previews"
+            fi
         fi
     fi
 
@@ -286,6 +301,11 @@ apply_dotfiles() {
 # ─── post-install ────────────────────────────────────────────────────────────
 post_install() {
     header "Post-install setup"
+
+    if [ "$OS" = linux ]; then
+        maybe "$HOME/.local/bin/preview" --doctor ||
+            warn "Preview dependencies incomplete. Check preview --doctor in a Linux user session."
+    fi
 
     # ghq root
     maybe mkdir -p ~/repos

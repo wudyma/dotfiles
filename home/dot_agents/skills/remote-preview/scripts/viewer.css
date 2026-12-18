@@ -1,0 +1,42 @@
+* { box-sizing:border-box }
+:root { font:14px/1.45 system-ui,sans-serif; color:#283449; background:#e7ebef }
+body { margin:0; height:100vh; height:100dvh; display:flex; flex-direction:column }
+header,nav { display:flex; align-items:center; gap:8px }
+header { background:#fcfdff; padding:9px 16px; border-bottom:1px solid #ced6df; z-index:2 }
+[hidden] { display:none }
+#signal { width:8px; height:8px; flex:none; border-radius:50%; background:#d39731 }
+#signal[data-state=live] { background:#0e9f77 }
+#signal[data-state=frozen] { background:#6172bd }
+#status { color:#536580; font-size:12px }
+#name { min-width:0; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; flex:1; margin-left:8px }
+nav { font-variant-numeric:tabular-nums; white-space:nowrap }
+button,input { color:inherit; background:transparent; border:1px solid transparent; height:32px; text-align:center; border-radius:6px }
+button { min-width:32px; font-size:21px; cursor:pointer }
+button:hover, button:focus-visible { background:#e8eef6 }
+#fit { font-size:13px; min-width:56px }
+input { width:55px; border-color:#dae1e9; font:inherit }
+main { flex:1; min-height:0; overflow:auto; outline:none; overflow-anchor:none }
+section { margin:16px auto; width:max-content; padding:0 10px }
+article { background:white; position:relative; box-shadow:0 2px 9px #24385220; margin:0 auto 16px }
+canvas { width:100%; height:100%; display:block }
+iframe { display:block; border:0; background:white; width:100%; height:100% }
+img { display:block; margin:auto; max-width:100%; max-height:100%; cursor:zoom-in }
+img.large { max-width:none; max-height:none; cursor:zoom-out }
+main:has(img) { display:grid }
+pre,.markdown { margin:20px auto; max-width:920px; background:white; padding:clamp(18px,5vw,64px); overflow-wrap:anywhere }
+pre { white-space:pre-wrap; line-height:1.65 }
+body:has(> .markdown) { display:block; height:auto }
+.markdown { color:#233247; font:17px/1.85 system-ui,sans-serif; border-radius:6px }
+.markdown h1,.markdown h2 { line-height:1.35; margin-top:1.4em }
+.markdown h1:first-child { margin-top:0 }
+.markdown pre { padding:1em; background:#f1f5f9; overflow:auto }
+.markdown table { border-collapse:collapse; display:block; overflow:auto }
+.markdown td,.markdown th { padding:.35em .75em; border:1px solid #cbd5df }
+.markdown a { color:#155bb3 }
+.markdown math[display=block] { margin:1em auto; overflow:auto }
+@media(max-width:680px) {
+  header { flex-wrap:wrap; gap:4px; padding:6px 10px }
+  nav { width:100%; justify-content:center; gap:4px }
+  #status { max-width:75% }
+  .markdown { margin:0 }
+}

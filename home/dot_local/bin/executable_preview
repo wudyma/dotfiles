@@ -20,4 +20,4 @@ if [ ! -f "$script" ] || ! command -v uv >/dev/null 2>&1; then
     echo 'preview needs uv and the remote-preview skill on this host.' >&2
     exit 1
 fi
-exec uv run --no-cache --no-project --offline python -I "$script" "$@"
+exec uv run --no-cache --no-project --offline --python '>=3.11' python -IB "$script" "$@"

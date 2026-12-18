@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>远程预览</title>
+<link rel="stylesheet" href="viewer.css">
+<header>
+  <span id="signal"></span><span id="status" role="status">连接中</span>
+  <strong id="name"></strong>
+  <nav id="tools" hidden>
+    <button id="prev" title="上一页" aria-label="上一页">‹</button>
+    <input id="page" aria-label="当前页" inputmode="numeric" value="1">
+    <span id="total"></span>
+    <button id="next" title="下一页" aria-label="下一页">›</button>
+    <button id="less" aria-label="缩小">−</button>
+    <button id="fit" title="适合宽度">适宽</button>
+    <button id="more" aria-label="放大">+</button>
+  </nav>
+</header>
+<main tabindex="0"></main>
+<script type="module" src="viewer.js"></script>
+</html>
