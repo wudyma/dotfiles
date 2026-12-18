@@ -23,3 +23,10 @@ end
 if status is-interactive
     alias k kubectl
 end
+
+# Use the Rex client only in interactive Rex terminals.
+if status is-interactive; and test "$TERM_PROGRAM" = rex -o -n "$REX_BLOCK"
+    if test -x "$HOME/.local/bin/ropen"
+        alias open ropen
+    end
+end

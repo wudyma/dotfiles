@@ -46,3 +46,9 @@ AppData/Local/lazygit
 .config/zed/embeddings
 .config/zed/prompts
 .config/yazi/flavors
+
+{{ if eq .chezmoi.os "windows" }}
+.local/bin/preview
+.local/bin/pls
+.local/bin/ropen
+{{ end }}

@@ -23,11 +23,19 @@ edit = [
     { run = 'nvim %s', block = true, for = "windows" },
 ]
 
+live = [
+    { run = 'preview --yazi %s', desc = "Live preview", for = "linux" },
+]
+client = [
+    { run = 'ropen -- %s', desc = "Open on client (download)", for = "linux" },
+]
+
 [open]
-# Use system defaults for these file types
 prepend_rules = [
-    { mime = "image/*", use = "open" },
-    { mime = "video/*", use = "open" },
-    { mime = "audio/*", use = "open" },
-    { mime = "application/pdf", use = "open" },
+    { mime = "application/pdf", use = ["live", "client", "open"] },
+    { mime = "image/{png,jpeg,gif,webp,svg+xml,avif}", use = ["live", "client", "open"] },
+    { mime = "text/html", use = ["live", "edit", "client"] },
+    { url = "*.{md,markdown}", use = ["edit", "live", "client"] },
+    { mime = "{image,audio,video}/*", use = ["client", "open"] },
+    { url = "*.{doc,docx,xls,xlsx,ppt,pptx,epub,odt,ods,odp}", use = ["client", "open"] },
 ]

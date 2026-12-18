@@ -1,0 +1,23 @@
+#!/bin/sh
+# Native client handoff. No overrides to xdg-open, MIME associations or BROWSER.
+set -eu
+[ "${1-}" != -- ] || shift
+if [ "$#" -eq 0 ]; then echo 'Usage: ropen FILE|URL ...' >&2; exit 2; fi
+if [ "$(uname -s)" = Darwin ]; then exec /usr/bin/open "$@"; fi
+if [ -n "${REX_BLOCK-}" ] || [ "${TERM_PROGRAM-}" = rex ]; then
+    for file do
+        if [ -f "$file" ] && [ "$(stat -Lc %s -- "$file")" -ge 104857600 ] && [ "${ROPEN_ALLOW_LARGE-}" != 1 ]; then
+            printf '%s\n' 'File is at least 100 MiB. Transfer via Rex? [y/N]' >&2
+            answer=
+            if [ -t 0 ]; then read -r answer || exit 1; fi
+            case "$answer" in y|Y|yes) ;; *) echo 'Cancelled. Set ROPEN_ALLOW_LARGE=1 for an intentional transfer.' >&2; exit 1 ;; esac
+        fi
+    done
+    exec rex open -- "$@"
+fi
+if [ -n "${DISPLAY-}${WAYLAND_DISPLAY-}" ]; then
+    for file do xdg-open "$file"; done
+else
+    echo 'No Rex or desktop detected. Use preview --link FILE with SSH port forwarding.' >&2
+    exit 1
+fi

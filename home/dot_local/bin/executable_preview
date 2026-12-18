@@ -1,0 +1,23 @@
+#!/bin/sh
+# Keep file watching on the remote host; the desktop receives only the URL.
+set -eu
+script="$HOME/.agents/skills/remote-preview/scripts/live.py"
+if [ "${1-}" = --yazi ]; then
+    shift
+    if [ -z "${REX_BLOCK-}" ] && [ "${TERM_PROGRAM-}" != rex ]; then
+        exec ropen "$@"
+    fi
+    for file do
+        "$0" -- "$file" || exit $?
+    done
+    exit 0
+fi
+if [ "$(uname -s)" = Darwin ]; then
+    [ "${1-}" != -- ] || shift
+    exec /usr/bin/open "$@"
+fi
+if [ ! -f "$script" ] || ! command -v uv >/dev/null 2>&1; then
+    echo 'preview needs uv and the remote-preview skill on this host.' >&2
+    exit 1
+fi
+exec uv run --no-cache --no-project --offline python -I "$script" "$@"

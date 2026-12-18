@@ -68,3 +68,5 @@ end, { desc = "Open package.json in floating window" })
 keymap.set("n", "<leader>bd", function()
 	require("wudyma.utils.editor").delete_hidden_buffers()
 end, { desc = "Delete hidden buffers" })
+
+require("wudyma.config.remote_preview")

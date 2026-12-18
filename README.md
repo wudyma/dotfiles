@@ -183,6 +183,34 @@ Fish's fzf file preview is limited to 500 lines and uses the plugin's supported
 highlighting after fzf, zoxide, and Starship have installed their widgets.
 Long listings show icons only when writing to a terminal.
 
+## Live previews in Rex
+
+Run `pls` or `pls path/to/folder` on Linux. Command-click an underlined
+filename in Rex on Mac, or tap it on iOS. Use `pls --links` for visible URLs
+if a terminal ignores OSC 8. Piped output defaults to plain names.
+Each listing uses one loopback service, loads content on demand and excludes
+hidden files and symlinks from preview. Repeating the same listing reuses the
+original expiry (default two hours). Use `preview --stop .` to stop all
+listings of the current directory, or stop a specific unit from `preview --list`.
+
+On a Linux host with the Home remote-preview skill, run `preview report.pdf` to
+open a browser viewer over Rex forwarding. Saving a replacement at the same path
+refreshes the viewer. Use `preview --page 3 report.pdf`, `preview --snapshot report.pdf`,
+`preview --link report.pdf`, `preview --list`, or `preview --stop report.pdf`.
+Only named assets are served, for example `preview index.html --asset site.css`.
+The hostname stays on loopback. Treat links as private until expiry.
+Use `ropen report.pdf` to download and open a copy on the client. In interactive
+Rex sessions on Linux, Fish and Zsh also accept `open`. Files at least 100 MiB
+require confirmation in a terminal. The CLI prompts only when it has a TTY.
+
+In Yazi, Enter previews PDFs, common images and HTML. Markdown stays in the
+editor. Use `g p` to preview, `g o` to open on the client, or `O` for the
+interactive menu. On non-Rex desktops the openers use the desktop launcher.
+Neovim normal mode uses Space then `f p` for the saved file, `l p` for compiled
+TeX output, `f o` for the native app, and `f u` for a path or HTTP URL at the cursor.
+The TeX mapping checks the source directory, build, out and output folders and
+honors a relative `% !TeX root = main.tex` directive. Compile separately.
+
 ## Machine-local settings
 
 Fish loads `~/.config/fish/config-local.fish`. Copy the adjacent

@@ -1,0 +1,5 @@
+[mgr]
+prepend_keymap = [
+    { on = ["g", "p"], run = "shell -- preview --yazi %s", desc = "Live preview in Rex" },
+    { on = ["g", "o"], run = "shell -- ropen -- %s", desc = "Open on client (download)" },
+]
