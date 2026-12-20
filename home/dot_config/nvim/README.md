@@ -48,9 +48,11 @@ Lualine 在透明的中段显示文件路径、诊断和 Git 改动，两侧显�
 
 有几处编辑键改变了 Vim 的默认行为。`dw` 向后删除一个词，`Ctrl-a` 全选，`+` 和 `-` 用于数字增减。`x` 使用黑洞寄存器，`<leader>p` 从寄存器 0 粘贴最近复制的内容。
 
-### 在远程 Rex 和本地 Mac 之间复制
+### 在 Rex 和本地终端之间复制
 
 在 SSH 会话或 Linux 上的 Rex 中，Neovim 通过 OSC 52 使用终端剪贴板。本地 Mac 继续使用系统剪贴板。启动前已指定的 `g:clipboard` 优先。
+
+本地 Windows 的 Rex 和 Windows Terminal 默认使用 Windows 剪贴板。通过 Rex 连接远程 Windows 主机且没有 SSH 变量时，可在远端 PowerShell 的 `Profile.local.ps1` 中设置 `$env:NVIM_REX_CLIPBOARD = 'osc52'`。Windows Terminal 使用 `Ctrl+Shift+C/V` 复制粘贴，`Ctrl+V` 留给 Neovim 块选择。
 
 - 远程复制到 Mac 时，按 `v` 选中文字后按 `y`，或用 `yy` 复制整行。在本地 Neovim 普通模式按 `"+p`，也可以进入插入模式按 `Cmd+V`。
 - 从 Mac 粘贴到远程时，在远程 Neovim 插入模式按 `Cmd+V`。直接用 `p` 时，Rex 可能会询问是否允许读取剪贴板。

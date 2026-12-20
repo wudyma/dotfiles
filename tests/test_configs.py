@@ -24,11 +24,49 @@ class ConfigTests(unittest.TestCase):
     def test_json_configs(self):
         # Zed intentionally uses JSON with comments and trailing commas.
         paths = [REPO / 'home/private_dot_claude/settings.json',
+                 REPO / 'install/packages/winget.json',
                  REPO / 'home/dot_config/fish/vendor/manifest.json',
                  REPO / 'home/AppData/Local/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json']
         for path in paths:
             with self.subTest(path=str(path.relative_to(REPO))):
                 json.loads(path.read_text(encoding='utf-8'))
+
+    @unittest.skipUnless(shutil.which('chezmoi'), 'chezmoi is not installed')
+    def test_windows_pulse_deployment(self):
+        with tempfile.TemporaryDirectory(prefix='windows pulse ') as temporary:
+            home = Path(temporary)
+            env = dict(os.environ, HOME=temporary, USERPROFILE=temporary,
+                       XDG_CONFIG_HOME=str(home / '.config'), XDG_CACHE_HOME=str(home / 'cache'),
+                       DOTFILES_SKIP_PDFJS='1')
+
+            def chezmoi(*args, disabled=()):
+                data = json.dumps({'chezmoi': {'os': 'windows'}, 'disabledTools': disabled})
+                return subprocess.run(['chezmoi', '--source', str(REPO), '--destination', temporary,
+                                       '--no-tty', '--override-data', data, *args], cwd=home, env=env,
+                                      capture_output=True, text=True, timeout=20, check=True).stdout
+
+            chezmoi('apply', '--include=dirs,files')
+            for name in ('Pulse', 'KeyBindings', 'Shortcuts', 'Microsoft.PowerShell_profile'):
+                self.assertTrue((home / 'Documents/PowerShell' / (name + '.ps1')).is_file())
+            self.assertTrue((home / '.claude/CLAUDE.md').is_file())
+            self.assertFalse((home / '.claude/settings.json').exists())
+            self.assertFalse((home / '.config/fish').exists())
+            terminal, = home.glob('AppData/Local/Packages/*/LocalState/settings.json')
+            settings = json.loads(terminal.read_text(encoding='utf-8'))
+            self.assertEqual(settings['profiles']['defaults']['cursorShape'], 'bar')
+            self.assertEqual({x['keys'] for x in settings['keybindings'] if x['id'] == 'unbound'},
+                             {'ctrl+c', 'ctrl+v'})
+            base = tomllib.loads((home / '.config/starship.toml').read_text(encoding='utf-8'))
+            for name in ('pulse-session', 'pulse-narrow'):
+                config = home / '.config/starship' / (name + '.toml')
+                layout = tomllib.loads(config.read_text(encoding='utf-8'))
+                self.assertEqual(layout['palettes'], base['palettes'])
+                self.assertNotIn('$cmd_duration', layout['format'])
+                self.assertIn('$python$conda', layout['format'])
+                self.assertNotIn('right_format', layout)
+            managed = chezmoi('managed', disabled=['powershell', 'starship', 'windows-terminal'])
+            for name in ('Pulse.ps1', 'pulse-session.toml', 'WindowsTerminal_'):
+                self.assertNotIn(name, managed)
 
     def test_git_attributes_for_windows_scripts(self):
         paths = ('example.cmd', 'example.CMD', 'example.bat', 'example.BAT', 'example.sh')
@@ -162,11 +200,14 @@ class ConfigTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='dotfiles-clipboard-') as root:
             env = dict(os.environ, HOME=root, XDG_CONFIG_HOME=root, XDG_DATA_HOME=root,
                        XDG_STATE_HOME=root, XDG_CACHE_HOME=root, OPTIONS_PATH=str(options))
-            for name in ('TERM_PROGRAM', 'SSH_TTY', 'SSH_CONNECTION', 'PROVIDER_OVERRIDE'):
+            for name in ('TERM_PROGRAM', 'REX_BLOCK', 'NVIM_REX_CLIPBOARD', 'SSH_TTY',
+                         'SSH_CONNECTION', 'PROVIDER_OVERRIDE'):
                 env.pop(name, None)
             for session, expected in (
                 ({}, 'auto'),
                 ({'TERM_PROGRAM': 'rex'}, 'osc52' if sys.platform == 'linux' else 'auto'),
+                ({'REX_BLOCK': '1', 'NVIM_REX_CLIPBOARD': 'osc52'}, 'osc52'),
+                ({'TERM_PROGRAM': 'Windows_Terminal'}, 'auto'),
                 ({'SSH_TTY': '/dev/pts/1'}, 'osc52'),
                 ({'SSH_CONNECTION': '192.0.2.1 12345 192.0.2.2 22'}, 'osc52'),
                 ({'SSH_TTY': '/dev/pts/1', 'PROVIDER_OVERRIDE': 'tmux'}, 'tmux'),

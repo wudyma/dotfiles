@@ -1,7 +1,8 @@
 # dotfiles
 
-chezmoi deploys the files in `home/` into the user profile. Fish is the primary
-shell and Zsh is the fallback. The installers handle packages, fonts, and plugins.
+chezmoi deploys the files in `home/` into the user profile. Unix uses Fish with
+Zsh as a fallback. Windows uses PowerShell 7 in Rex or Windows Terminal.
+The installers handle packages, fonts, and plugins.
 
 ## Install
 
@@ -32,10 +33,53 @@ plugins, and sets Fish as the default shell. With chezmoi already
 installed, use `./install/install.sh --links-only` for configuration only.
 Use `--plugins-only` for plugins. Both modes support `--dry-run`.
 
-On Windows, clone the repo and run `.\install\install.ps1` from PowerShell 7.2+.
-It installs chezmoi through winget. Use `-DryRun` for a preview, `-LinksOnly`
-for configuration, or `-NoFonts` to skip fonts. Enable Developer Mode or use a
-shell with symlink privileges for the Neovim directory link.
+### Windows with Rex and PowerShell 7
+
+Use [Rex](https://www.superlogical.com/rex/docs/windows/running) as the primary
+terminal. The installer leaves your Rex client, server and startup mode alone.
+Open a PowerShell 7.2+ block as your regular user. If you only have Windows
+PowerShell 5.1, install `Microsoft.PowerShell` with WinGet first and open
+`pwsh`. Enable Developer Mode or use an account with permission to create the
+Neovim directory symlink. From the root of the checkout, run
+
+```powershell
+pwsh -NoProfile -File .\install\install.ps1 -DryRun
+pwsh -NoProfile -File .\install\install.ps1
+```
+
+Full setup uses the [WinGet manifest](install/packages/winget.json), PSReadLine
+and PSFzf from PSGallery, and a checksum-verified Maple Mono NF CN archive.
+Use `-NoFonts` to keep an existing font installation. With chezmoi already
+available, `-LinksOnly` deploys configuration without installing packages.
+On a fresh machine the installer records the checkout as chezmoi's source,
+sets Neovim as editor and uses delta when available. Existing chezmoi settings
+are preserved. Verify `chezmoi source-path` points to this checkout's `home`.
+
+Open a new Rex block and check `cm tools` and `cm status`. For Windows Terminal
+as a fallback, the stable Store profile uses PowerShell, GitHub Dark Default,
+Maple Mono NF CN, 92% opacity and a cyan bar cursor. Use `Ctrl+Shift+C/V` for
+copy and paste. `Ctrl+C` interrupts a command and Neovim receives `Ctrl+V`.
+In Rex, select the same font and colors in the client. For remote Windows
+clipboard setup see the [Neovim guide](home/dot_config/nvim/README.md).
+
+The [PowerShell profile](home/Documents/PowerShell/Microsoft.PowerShell_profile.ps1)
+loads optional machine settings from `~/Documents/PowerShell/Profile.local.ps1`.
+For redirected Documents folders, the installer creates a forwarding profile
+only if the destination is missing. If it already exists, review the suggested
+loader and add it to your existing profile. Reuse the same repo in WSL with a
+separate Linux checkout and chezmoi installation.
+
+| Key | PowerShell action |
+| --- | --- |
+| `Ctrl+R`, `Ctrl+T` | Search history and files with PSFzf |
+| `Ctrl+F` or `Ctrl+]`, `Alt+C` | Jump to a ghq project or a directory under the current path |
+| `Ctrl+A`, `Ctrl+E`, `→` | Start, end, or move forward and accept the inline suggestion at line end |
+| `Ctrl+D`, `Ctrl+L` | Delete a character or clear the screen |
+
+See [Shortcuts.ps1](home/Documents/PowerShell/Shortcuts.ps1) for Git and CLI
+shortcuts. Use `gcommit`, `gpull`, `gpush` and `gmerge` to avoid collisions with
+PowerShell aliases. Check that the local Git SSH signing key is available
+before committing. Change machine-specific Git settings in `~/.gitconfig.local`.
 
 ### Existing installations
 
@@ -61,7 +105,7 @@ sourceDir = "~/.dotfiles"
     pagerArgs = ["--line-numbers"]
 ```
 
-In Fish and Zsh, `cm` runs chezmoi and `cmg` opens its Git repository in Lazygit.
+In Fish, Zsh and PowerShell, `cm` runs chezmoi and `cmg` opens its Git repository in Lazygit.
 Use `cm status` and `cm diff` to preview deployment changes. Use
 `cm diff --no-pager` for a plain patch. To edit and apply a change, run
 
@@ -78,7 +122,7 @@ with Git.
 
 ### Choose tools per machine
 
-Run `cm tools` in Fish or Zsh to list every configuration group, its status
+Run `cm tools` in Fish, Zsh or PowerShell to list every configuration group, its status
 and its paths relative to your home directory. The first column gives the
 exact names for `disabledTools`. From any other shell, run
 `chezmoi execute-template '{{ template "tools" . }}'`.
@@ -91,7 +135,7 @@ Use `cm status` to check pending changes. The inventory tracks configuration
 groups, not installed binaries. Delta settings belong to `git`. Fish plugins
 belong to `fish`. For tools the installers provide separately, see the
 [Homebrew formulae](install/packages/formulae.txt), [macOS casks](install/packages/macos-casks.txt),
-[Unix extras](install/install.sh) and [Windows packages](install/install.ps1).
+[Unix extras](install/install.sh) and [Windows packages](install/packages/winget.json).
 
 Use `chezmoi edit-config` to set `disabledTools` under `[data]` in the local
 `chezmoi.toml`. For example, to use Fish and skip Zsh and Zed on this machine,
@@ -283,11 +327,11 @@ share Bat's Catppuccin Mocha syntax theme. Reapply after installing delta.
 - Run `delta --list-syntax-themes` to list themes. Set `syntax-theme` under
   `[delta]` in `~/.gitconfig.local` to override the shared choice.
 
-chezmoi deploys `~/.claude/settings.json` and `~/.claude/CLAUDE.md` individually,
-preserving other files in `~/.claude`. These are personal settings: they expect
-`~/.claude/api-key.sh`, a configured API provider, and Starship's statusline
-support. Credentials are not supplied by the installer. Adapt those settings
-before using Claude on a new machine.
+chezmoi deploys `~/.claude/CLAUDE.md` on all platforms. The shared Claude
+settings use a Unix shell helper and a personal API provider. Windows leaves
+`~/.claude/settings.json` local. If a previous install copied the Unix version,
+review its `apiKeyHelper` before using Claude. Sign in to Claude and Codex on
+each machine. The installer does not supply credentials.
 
 ## Applications
 
@@ -302,7 +346,7 @@ before using Claude on a new machine.
   preserving default file-opening rules and supporting Neovim on Unix and Windows.
   Run `ya pkg install` after applying to install its locked Catppuccin flavor.
   Zed uses the ty/Ruff Python toolchain and organizes imports before Ruff formatting.
-- **Fonts:** Maple Mono NF CN, with a JetBrains Mono fallback in the installer.
+- **Fonts:** Maple Mono NF CN, with a JetBrains Mono fallback on Unix.
 
 ### Pulse prompt
 
@@ -315,6 +359,12 @@ short hash. Git counts use `+` for staged, `~` for modified, `?` for untracked,
 over SSH or in Rex on Linux. Enter collapses the prompt to a short directory
 and, when applicable, the host. Run `disable_transience` to keep the full
 history prompt or `enable_transience` to restore folding.
+
+[PowerShell](home/Documents/PowerShell/Pulse.ps1) shares the palette, spacing
+and history folding. Rex and SSH show `◆` and the host. Local Windows Terminal
+shows `◇`. In narrow blocks the active environment stays on the first line.
+Use `Disable-TransientPrompt` and `Enable-TransientPrompt` to toggle folding.
+An explicit custom `STARSHIP_CONFIG` bypasses the Pulse hooks.
 
 - Below 72 columns, Fish uses a compact layout generated by chezmoi from the
   same palette. The active environment moves to the right of the input.

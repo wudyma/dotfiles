@@ -1,0 +1,78 @@
+function which($command) {
+    Get-Command -Name $command -ErrorAction SilentlyContinue |
+        Select-Object -ExpandProperty Path -ErrorAction SilentlyContinue
+}
+function ln($link, $target) { New-Item -ItemType SymbolicLink -Path $link -Target $target }
+
+function cm {
+    if ($args.Count -eq 1 -and $args[0] -eq 'tools') {
+        chezmoi execute-template '{{ template `tools` . }}'
+    } else {
+        chezmoi @args
+    }
+}
+function cmg {
+    $repo = chezmoi git -- rev-parse --show-toplevel
+    if ($LASTEXITCODE -eq 0 -and $repo) { lazygit -p $repo @args }
+}
+
+if (Get-Command nvim -ErrorAction SilentlyContinue) {
+    if (!$env:EDITOR) { $env:EDITOR = 'nvim' }
+    if (!$env:VISUAL) { $env:VISUAL = $env:EDITOR }
+    Set-Alias vim nvim
+}
+if (Get-Command eza -ErrorAction SilentlyContinue) {
+    function eza_ls  { eza --color=auto --icons=auto @args }
+    function eza_la  { eza --color=auto --icons=auto -a @args }
+    function eza_ll  { eza --color=auto --icons=auto -lg @args }
+    function eza_lla { eza --color=auto --icons=auto -lag @args }
+    Set-Alias ls eza_ls
+    Set-Alias la eza_la
+    Set-Alias ll eza_ll
+    Set-Alias lla eza_lla
+}
+if (Get-Command bat -ErrorAction SilentlyContinue) { Set-Alias cat bat }
+if (Get-Command claude -ErrorAction SilentlyContinue) { Set-Alias c claude }
+if ($env:ProgramFiles) {
+    foreach ($tool in 'tig', 'less') {
+        $toolPath = Join-Path $env:ProgramFiles "Git/usr/bin/$tool.exe"
+        if (Test-Path -LiteralPath $toolPath) { Set-Alias $tool $toolPath }
+    }
+    Set-Alias grep findstr
+}
+
+# Keep PowerShell's gc, gl, gp, gm, gcm and gcb aliases intact.
+Set-Alias g git
+function gst   { git status @args }
+function gss   { git status --short @args }
+function gsb   { git status --short --branch @args }
+function ga    { git add @args }
+function gaa   { git add --all @args }
+function gapa  { git add --patch @args }
+function gb    { git branch @args }
+function gba   { git branch --all @args }
+function gco   { git checkout @args }
+function gsw   { git switch @args }
+function gswc  { git switch --create @args }
+function gcommit { git commit --verbose @args }
+function gcmsg { git commit --message @args }
+function gcam  { git commit --all --message @args }
+function gd    { git diff @args }
+function gdca  { git diff --cached @args }
+function gds   { git diff --staged @args }
+function gf    { git fetch @args }
+function gpull { git pull @args }
+function gpr   { git pull --rebase @args }
+function gpush { git push @args }
+function gmerge { git merge @args }
+function glo   { git log --oneline --decorate @args }
+function glog  { git log --oneline --decorate --graph @args }
+function grb   { git rebase @args }
+function grv   { git remote --verbose @args }
+function gsta  { git stash push @args }
+function gstp  { git stash pop @args }
+function gwt   { git worktree @args }
+function grt {
+    $root = git rev-parse --show-toplevel
+    if ($LASTEXITCODE -eq 0 -and $root) { Set-Location -LiteralPath $root }
+}

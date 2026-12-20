@@ -1,0 +1,4 @@
+{{- /* PowerShell supplies a duration even when returning from an interactive app. */ -}}
+{{- $pulse := include "dot_config/starship.toml" | fromToml -}}
+{{- $_ := set $pulse "format" (replace "$cmd_duration" "" $pulse.format) -}}
+{{ $pulse | toToml -}}

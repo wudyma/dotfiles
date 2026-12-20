@@ -1,0 +1,38 @@
+{
+  "core": [
+    "twpayne.chezmoi",
+    "Microsoft.PowerShell",
+    "Git.Git",
+    "GitHub.cli",
+    "Microsoft.WindowsTerminal",
+    "Starship.Starship",
+    "Neovim.Neovim",
+    "tree-sitter.tree-sitter-cli",
+    "dandavison.delta",
+    "JesseDuffield.lazygit",
+    "eza-community.eza",
+    "sharkdp.bat",
+    "ajeetdsouza.zoxide",
+    "junegunn.fzf",
+    "sharkdp.fd",
+    "BurntSushi.ripgrep.MSVC",
+    "x-motemen.ghq",
+    "jqlang.jq",
+    "sxyazi.yazi"
+  ],
+  "development": [
+    "astral-sh.uv",
+    "Oven-sh.Bun",
+    "OpenJS.NodeJS",
+    "OpenAI.Codex",
+    "Anthropic.ClaudeCode",
+    "ZedIndustries.Zed",
+    "Microsoft.VisualStudioCode"
+  ],
+  "utilities": [
+    "bootandy.dust",
+    "Clement.bottom",
+    "ducaale.xh"
+  ],
+  "compiler": "BrechtSanders.WinLibs.POSIX.UCRT"
+}

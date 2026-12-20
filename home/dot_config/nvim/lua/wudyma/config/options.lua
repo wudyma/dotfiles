@@ -47,11 +47,12 @@ vim.opt.path:append("**") -- Include subdirectories in search
 vim.opt.wildignore:append({ "*/node_modules/*" }) -- Ignore node_modules
 vim.opt.mouse = "" -- Disable mouse support
 
--- Rex on Linux can run without SSH variables. Select OSC 52 before
--- unnamedplus initializes the provider, leaving local macOS on pbcopy.
+-- Select the provider before unnamedplus initializes it. Rex hosts can
+-- run without SSH variables. Keep native Windows and macOS local by default.
 local ssh = vim.env.SSH_TTY or vim.env.SSH_CONNECTION
-local rex_linux = vim.env.TERM_PROGRAM == "rex" and vim.fn.has("linux") == 1
-if vim.g.clipboard == nil and (ssh or rex_linux) then
+local rex = vim.env.TERM_PROGRAM == "rex" or vim.env.REX_BLOCK ~= nil
+local remote_rex = rex and (vim.fn.has("linux") == 1 or vim.env.NVIM_REX_CLIPBOARD == "osc52")
+if vim.g.clipboard == nil and (ssh or remote_rex) then
 	vim.g.clipboard = "osc52"
 end
 vim.opt.clipboard:append("unnamedplus") -- Use system clipboard

@@ -46,12 +46,11 @@ require("snacks").setup({
 		enabled = true,
 		configure = true, -- auto-sets nvim-remote preset & syncs theme
 		config = {
-			-- Open files selected in lazygit in the pane it was launched from,
-			-- instead of the nvim-remote preset's new tab. See utils/lazygit.lua.
-			os = {
+			-- Reuse the launch pane with Fish. Windows keeps Snacks' default editor.
+			os = vim.fn.has("win32") == 0 and {
 				edit = lazygit_utils.edit_command(),
 				editAtLine = lazygit_utils.edit_command({ at_line = true }),
-			},
+			} or nil,
 		},
 		theme = {
 			activeBorderColor = { fg = "WarningMsg", bold = true },

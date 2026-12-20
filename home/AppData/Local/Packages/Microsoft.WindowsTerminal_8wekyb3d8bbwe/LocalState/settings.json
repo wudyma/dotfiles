@@ -7,9 +7,11 @@
     "defaultProfile": "{574e775e-4f2a-5b96-ac1e-a2962a402336}",
     "keybindings": 
     [
+        { "id": "unbound", "keys": "ctrl+c" },
+        { "id": "unbound", "keys": "ctrl+v" },
         {
             "id": "Terminal.CopyToClipboard",
-            "keys": "ctrl+c"
+            "keys": "ctrl+shift+c"
         },
         {
             "id": "Terminal.FindText",
@@ -17,7 +19,7 @@
         },
         {
             "id": "Terminal.PasteFromClipboard",
-            "keys": "ctrl+v"
+            "keys": "ctrl+shift+v"
         },
         {
             "id": "Terminal.DuplicatePaneAuto",
@@ -40,7 +42,8 @@
                 "face": "Maple Mono NF CN",
                 "size": 14
             },
-            "opacity": 80,
+            "cursorShape": "bar",
+            "opacity": 92,
             "useAcrylic": true
         },
         "list": 
@@ -85,7 +88,7 @@
             "brightRed": "#FFA198",
             "brightWhite": "#FFFFFF",
             "brightYellow": "#E3B341",
-            "cursorColor": "#E6EDF3",
+            "cursorColor": "#60E1EE",
             "cyan": "#39C5CF",
             "foreground": "#E6EDF3",
             "green": "#3FB950",

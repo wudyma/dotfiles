@@ -9,6 +9,8 @@
 {{ end }}
 
 {{ if eq .chezmoi.os "windows" }}
+# The shared settings.json invokes a Unix-only API key helper.
+.claude/settings.json
 .zprofile
 .zshrc*
 .config/fish
@@ -19,6 +21,7 @@
 .config/zed
 {{ else }}
 AppData
+.config/starship/pulse-session.toml
 Documents
 {{ end }}
 
