@@ -36,11 +36,80 @@ function Install-Packages {
         winget install --id $id --exact --source winget --silent --accept-package-agreements --accept-source-agreements
         if ($LASTEXITCODE -ne 0) { Register-Failure "WinGet failed for $id ($LASTEXITCODE)" }
     }
-    # New installers update the registry, not this PowerShell process.
-    if (!$DryRun) {
-        $paths = @($env:Path, [Environment]::GetEnvironmentVariable('Path', 'Machine'),
-                   [Environment]::GetEnvironmentVariable('Path', 'User'))
-        $env:Path = (($paths -split ';' | Where-Object { $_ } | Select-Object -Unique) -join ';')
+}
+
+function Get-UpdatedPath([string]$PathValue, [string]$Directory, [string]$MachinePath = '') {
+    $entries = ([Environment]::ExpandEnvironmentVariables($PathValue) + ';' + $MachinePath) -split ';'
+    if ($Directory -in $entries.TrimEnd('\', '/')) { return $PathValue }
+    if (!$PathValue) { return $Directory }
+    return $PathValue.TrimEnd(';') + ';' + $Directory
+}
+
+function Add-UserPath([string]$Directory) {
+    # Read the unexpanded value so existing %VARIABLE% references survive.
+    $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+    try {
+        $raw = $key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        $machine = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+        $updated = Get-UpdatedPath $raw $Directory $machine
+        if ($updated -ne $raw) {
+            $kind = if ($raw) { $key.GetValueKind('Path') } else { [Microsoft.Win32.RegistryValueKind]::ExpandString }
+            $key.SetValue('Path', $updated, $kind)
+            Write-Host "Added to user PATH: $Directory"
+        }
+    } finally {
+        $key.Dispose()
+    }
+    $env:Path = Get-UpdatedPath $env:Path $Directory
+}
+
+function Repair-CodexPath {
+    $current = Get-Command codex -CommandType Application -ErrorAction SilentlyContinue
+    $roots = [ordered]@{ LOCALAPPDATA = 'Microsoft/WinGet'; ProgramFiles = 'WinGet' }
+    foreach ($scope in $roots.Keys) {
+        $base = [Environment]::GetEnvironmentVariable($scope)
+        if (!$base) { continue }
+        $root = Join-Path $base $roots[$scope]
+        $links = Join-Path $root 'Links'
+        $aliasPath = Join-Path $links 'codex.exe'
+        if ((!$current -or $current.Path -eq $aliasPath) -and (Test-Path -LiteralPath $aliasPath -PathType Leaf)) {
+            Add-UserPath $links
+            return
+        }
+    }
+    if ($current) { return }
+
+    # WinGet can unpack the CLI without creating its portable command alias.
+    # Keep the executable next to its helpers and delegate to it by exact name.
+    foreach ($scope in $roots.Keys) {
+        $base = [Environment]::GetEnvironmentVariable($scope)
+        if (!$base) { continue }
+        $packages = Join-Path $base $roots[$scope] 'Packages'
+        $dirs = Get-ChildItem -LiteralPath $packages -Filter 'OpenAI.Codex_*' -Directory -ErrorAction SilentlyContinue
+        foreach ($dir in $dirs) {
+            if ($dir.Name -notmatch '^OpenAI\.Codex_[a-zA-Z0-9_.-]+$') { continue }
+            foreach ($exe in 'codex.exe','codex-x86_64-pc-windows-msvc.exe','codex-aarch64-pc-windows-msvc.exe') {
+                if (!(Test-Path -LiteralPath (Join-Path $dir.FullName $exe) -PathType Leaf)) { continue }
+                if ($exe -eq 'codex.exe') {
+                    Add-UserPath $dir.FullName
+                    return
+                }
+                $bin = Join-Path $env:LOCALAPPDATA 'dotfiles/bin'
+                $shim = Join-Path $bin 'codex.cmd'
+                $relative = ($roots[$scope] + '/Packages/' + $dir.Name + '/' + $exe).Replace('/', '\')
+                $content = '@"%' + $scope + '%\' + $relative + '" %*' + "`r`n"
+                if (Test-Path -LiteralPath $shim) {
+                    if ((Get-Content -Raw -LiteralPath $shim) -ne $content) {
+                        throw "Keeping existing $shim. Check its target before retrying."
+                    }
+                } else {
+                    New-Item -ItemType Directory -Path $bin -Force | Out-Null
+                    New-Item -ItemType File -Path $shim -Value $content | Out-Null
+                }
+                Add-UserPath $bin
+                return
+            }
+        }
     }
 }
 
@@ -92,10 +161,12 @@ function Initialize-ChezmoiConfig {
     $config = chezmoi execute-template '{{ .chezmoi.configFile }}'
     if ($LASTEXITCODE -ne 0 -or !$config) { throw 'Could not locate the chezmoi configuration' }
     if (Test-Path -LiteralPath $config) {
-        $source = chezmoi source-path
+        # Compare checkout roots. source-path also resolves .chezmoiroot (home/).
+        $source = chezmoi execute-template '{{ .chezmoi.config.sourceDir }}'
         if ($LASTEXITCODE -ne 0) { throw 'Cannot read the existing chezmoi source' }
-        if ($source -ne (Join-Path $DotfilesDir 'home')) {
-            Write-Warning "Keeping your chezmoi config. Set sourceDir to $DotfilesDir in $config for cm and cmg."
+        if (!$source -or [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath($source)) -ne $DotfilesDir) {
+            $expected = $DotfilesDir.Replace('\', '/') | ConvertTo-Json -Compress
+            Write-Warning "Keeping $config. Current sourceDir is '$source'. For cm and cmg set sourceDir = $expected at the top of that file."
         }
         return
     }
@@ -128,8 +199,17 @@ if (Test-Path -LiteralPath $dotfilesProfile) { . $dotfilesProfile }
 
 function Install-Dotfiles {
     if ($DryRun) {
+        Write-Host '[dry-run] check the WinGet Codex CLI and repair its user PATH if needed'
         Write-Host "[dry-run] check chezmoi config, apply $DotfilesDir and check redirected PowerShell profile"
         return
+    }
+    & (Join-Path $DotfilesDir 'home/Documents/PowerShell/Path.ps1')
+    Repair-CodexPath
+    $codex = Get-Command codex -CommandType Application -ErrorAction SilentlyContinue
+    if ($codex) {
+        Write-Host "Codex CLI: $($codex.Path)"
+    } elseif (!$LinksOnly) {
+        Register-Failure 'Codex CLI was not found. Check winget list --id OpenAI.Codex --exact.'
     }
     if (!(Get-Command chezmoi -ErrorAction SilentlyContinue)) { throw 'chezmoi is required for configuration' }
     Initialize-ChezmoiConfig

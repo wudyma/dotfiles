@@ -27,7 +27,79 @@ try {
     }
     Assert (($packages | Sort-Object -Unique).Count -eq $packages.Count) 'duplicate package'
 
+    # Simulate the WinGet layouts without writing to the registry or running a binary.
+    & {
+        $local = $env:LOCALAPPDATA
+        $machine = $env:ProgramFiles
+        $env:LOCALAPPDATA = Join-Path $testRoot 'local app data'
+        $env:ProgramFiles = Join-Path $testRoot 'program files'
+        function Get-Command { if ($available) { 'codex.exe' } }
+        function Add-UserPath($Directory) { $script:AddedPath = $Directory }
+        try {
+            $raw = '%LOCALAPPDATA%\tools;D:\My Tools'
+            $updated = Get-UpdatedPath $raw 'C:\new'
+            Assert ($updated -ceq "$raw;C:\new") 'expanded or replaced the original user PATH'
+            Assert ((Get-UpdatedPath $raw "$env:LOCALAPPDATA\tools") -ceq $raw) 'duplicated a variable reference'
+            Assert ((Get-UpdatedPath $raw 'C:\new' 'c:\NEW\') -ceq $raw) 'duplicated a machine PATH entry'
+            Assert ((Get-UpdatedPath '' 'C:\new') -eq 'C:\new') 'unexpected empty PATH segment'
+            $available = $false
+            $script:AddedPath = $null
+            Repair-CodexPath
+            Assert (!$script:AddedPath) 'links-only created a PATH entry without Codex'
+            $packagesDir = Join-Path $env:LOCALAPPDATA 'Microsoft/WinGet/Packages'
+            $package = Join-Path $packagesDir 'OpenAI.Codex__DefaultSource'
+            New-Item -ItemType Directory -Path $package -Force | Out-Null
+            New-Item -ItemType File -Path (Join-Path $package 'codex-command-runner.exe') | Out-Null
+            Repair-CodexPath
+            Assert (!$script:AddedPath) 'selected a Codex helper as the CLI'
+            foreach ($arch in 'x86_64','aarch64') {
+                $exe = "codex-$arch-pc-windows-msvc.exe"
+                $file = Join-Path $package $exe
+                New-Item -ItemType File -Path $file | Out-Null
+                Repair-CodexPath
+                Repair-CodexPath
+                $bin = Join-Path $env:LOCALAPPDATA 'dotfiles/bin'
+                Assert ($script:AddedPath -eq $bin) 'missing WinGet fallback directory'
+                $shim = Join-Path $bin 'codex.cmd'
+                $expected = '@"%LOCALAPPDATA%\Microsoft\WinGet\Packages\OpenAI.Codex__DefaultSource\' + $exe + '" %*'
+                Assert ((Get-Content -LiteralPath $shim) -eq $expected) 'incorrect launcher or argument handling'
+                Set-Content -LiteralPath $shim -Value 'personal'
+                $blocked = $false
+                try { Repair-CodexPath } catch { $blocked = $_ -match 'Keeping existing' }
+                Assert ($blocked -and (Get-Content $shim) -eq 'personal') 'overwrote existing launcher'
+                Remove-Item -LiteralPath $file, $shim
+            }
+            $links = Join-Path $env:ProgramFiles 'WinGet/Links'
+            New-Item -ItemType Directory -Path $links -Force | Out-Null
+            New-Item -ItemType File -Path (Join-Path $links 'codex.exe') | Out-Null
+            Repair-CodexPath
+            Assert ($script:AddedPath -eq $links) 'missing machine WinGet links'
+            $links = Join-Path $env:LOCALAPPDATA 'Microsoft/WinGet/Links'
+            New-Item -ItemType Directory -Path $links -Force | Out-Null
+            New-Item -ItemType File -Path (Join-Path $links 'codex.exe') | Out-Null
+            Repair-CodexPath
+            Assert ($script:AddedPath -eq $links) 'missing user WinGet links'
+            $available = $true
+            $script:AddedPath = $null
+            Repair-CodexPath
+            Assert (!$script:AddedPath) 'changed a working Codex installation'
+        } finally {
+            $env:LOCALAPPDATA = $local
+            $env:ProgramFiles = $machine
+        }
+    }
+
     $profileDir = Join-Path $PSScriptRoot '../home/Documents/PowerShell'
+    $previousPath = $env:Path
+    try {
+        $env:Path = 'D:\Session;C:\Old'
+        $extra = @('C:\old\;C:\System', 'C:\WinGet\Links;D:\Session')
+        & (Join-Path $profileDir 'Path.ps1') -AdditionalPaths $extra
+        & (Join-Path $profileDir 'Path.ps1') -AdditionalPaths $extra
+        Assert ($env:Path -ceq 'D:\Session;C:\Old;C:\System;C:\WinGet\Links') 'lost PATH precedence or duplicated entries'
+    } finally {
+        $env:Path = $previousPath
+    }
     $managedDir = Join-Path $env:USERPROFILE 'Documents/PowerShell'
     $redirected = Join-Path $testRoot 'OneDrive/Documents/PowerShell/Microsoft.PowerShell_profile.ps1'
     Connect-PowerShellProfile $redirected
@@ -45,15 +117,20 @@ try {
         $file = Join-Path $env:USERPROFILE '.config/chezmoi/chezmoi.toml'
         function chezmoi {
             $global:LASTEXITCODE = 0
-            if ($args[0] -eq 'source-path') { Join-Path $DotfilesDir 'home' } else { $file }
+            if ($args[1] -match 'config.sourceDir') { $existingSource } else { $file }
         }
         function delta {}
+        $existingSource = $DotfilesDir.Replace('\', '/') + '/'
         Initialize-ChezmoiConfig
         $settings = Get-Content -Raw $file
         Assert ($settings -match 'sourceDir =' -and $settings -match 'command = "nvim"' -and
                 $settings -match 'pager = "delta"') 'missing chezmoi defaults'
         Set-Content $file '# keep'
-        Initialize-ChezmoiConfig
+        $messages = Initialize-ChezmoiConfig 3>&1
+        Assert (!$messages) 'spurious sourceDir warning'
+        $existingSource = $testRoot
+        $messages = Initialize-ChezmoiConfig 3>&1
+        Assert ("$messages" -match 'sourceDir = ') 'missing sourceDir mismatch warning'
         Assert ((Get-Content $file) -eq '# keep') 'replaced existing chezmoi config'
     }
 

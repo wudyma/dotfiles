@@ -5,6 +5,7 @@ if ($shellArguments -match '^-(NonInteractive|NonI)$' -or
     return
 }
 
+& (Join-Path $PSScriptRoot 'Path.ps1')
 $localProfile = Join-Path $PSScriptRoot 'Profile.local.ps1'
 if (Test-Path -LiteralPath $localProfile -PathType Leaf) { . $localProfile }
 

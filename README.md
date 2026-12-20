@@ -55,6 +55,29 @@ On a fresh machine the installer records the checkout as chezmoi's source,
 sets Neovim as editor and uses delta when available. Existing chezmoi settings
 are preserved. Verify `chezmoi source-path` points to this checkout's `home`.
 
+To resume after a failed deployment, run the following from the updated checkout
+in PowerShell 7. This also repairs command discovery for an existing WinGet
+installation of Codex CLI. The bat theme cache uses a native Windows command
+script and requires no PowerShell execution policy change.
+
+```powershell
+pwsh -NoProfile -File .\install\install.ps1 -LinksOnly
+& .\home\Documents\PowerShell\Path.ps1
+Get-Command codex -CommandType Application
+codex --version
+```
+
+The installer checks both user and machine WinGet links. If WinGet extracted
+only the architecture-specific Codex executable, the installer creates a
+launcher at `%LOCALAPPDATA%\dotfiles\bin\codex.cmd`. It adds the required
+directory to the user PATH when missing. New interactive PowerShell sessions
+refresh PATH even if the Rex server is still running.
+
+If the installer reports a different source directory, check the top-level
+`sourceDir` in your chezmoi config. It should point to the checkout root,
+for example `sourceDir = "~/.local/share/chezmoi"`. The repository's
+`.chezmoiroot` selects the `home` subdirectory automatically.
+
 Open a new Rex block and check `cm tools` and `cm status`. For Windows Terminal
 as a fallback, the stable Store profile uses PowerShell, Pulse,
 Maple Mono NF CN, 92% opacity and a cyan bar cursor. Use `Ctrl+Shift+C/V` for

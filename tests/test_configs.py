@@ -47,8 +47,15 @@ class ConfigTests(unittest.TestCase):
                                       capture_output=True, text=True, timeout=20, check=True).stdout
 
             chezmoi('apply', '--include=dirs,files')
-            for name in ('Pulse', 'Colors', 'KeyBindings', 'Shortcuts', 'Microsoft.PowerShell_profile'):
+            for name in ('Pulse', 'Colors', 'Path', 'KeyBindings', 'Shortcuts', 'Microsoft.PowerShell_profile'):
                 self.assertTrue((home / 'Documents/PowerShell' / (name + '.ps1')).is_file())
+            if shutil.which('bat'):
+                scripts = chezmoi('diff', '--include=scripts', '--no-pager')
+                self.assertIn('.chezmoiscripts/bat.cmd', scripts)
+                self.assertIn('@bat.exe cache --build', scripts)
+                self.assertIn('@exit /b %errorlevel%', scripts)
+                self.assertNotIn('bat.ps1', scripts)
+                self.assertNotIn('bat.cmd', chezmoi('diff', '--include=scripts', '--no-pager', disabled=['bat']))
             self.assertTrue((home / '.claude/CLAUDE.md').is_file())
             self.assertFalse((home / '.claude/settings.json').exists())
             self.assertFalse((home / '.config/fish').exists())
