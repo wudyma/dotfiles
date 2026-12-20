@@ -1,0 +1,36 @@
+{{- $p := (include "dot_config/starship.toml" | fromToml).palettes.pulse -}}
+#!/bin/sh
+# Fish and Zsh both consume one literal path on stdout.
+if [ -z "${FZF_DEFAULT_OPTS+x}${FZF_DEFAULT_OPTS_FILE+x}${NO_COLOR:-}" ]; then
+    export FZF_DEFAULT_OPTS='{{ template "fzf" $p }}'
+fi
+
+# The first record is reserved for the checkout, even when it is outside ghq.
+# Keep full paths in a hidden field. Search only project names and namespaces.
+selection=$(
+    {
+        dots=$(chezmoi git -- rev-parse --show-toplevel 2>/dev/null) || dots=
+        printf '%s\n' "$dots"
+        ghq list -p
+    } | GHQ_ROOTS="$(ghq root --all)" awk '
+        BEGIN { count = split(ENVIRON["GHQ_ROOTS"], roots, "\n") }
+        !length($0) || /[[:cntrl:]]/ || seen[$0]++ { next }
+        NR == 1 { print $0 "\t  dotfiles\tchezmoi"; next }
+        {
+            relative = $0
+            for (i = 1; i <= count; i++) {
+                if (index($0, roots[i] "/") == 1) {
+                    relative = substr($0, length(roots[i]) + 2)
+                    break
+                }
+            }
+            name = relative
+            sub(/^.*\//, "", name)
+            if (!sub(/\/[^/]*$/, "", relative)) relative = ""
+            sub(/^github\.com\//, "", relative)
+            print $0 "\t  " name "\t" relative
+        }
+    ' | fzf --delimiter='\t' --with-nth=2.. --no-multi --height=45% --layout=reverse \
+        --tabstop=24 --border --header-first --header='◇  Projects' --prompt='❯ '
+) || exit $?
+printf '%s\n' "$selection" | cut -f1

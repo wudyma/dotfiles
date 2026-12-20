@@ -1,6 +1,7 @@
 """Installer regression tests. All writes stay inside temporary directories."""
 import hashlib
 import io
+import json
 import os
 from pathlib import Path
 import re
@@ -72,6 +73,9 @@ class InstallerTests(unittest.TestCase):
             self.assertFalse(target.parent.is_symlink())
             self.assertEqual(target.read_bytes(), (self.repo / "home/dot_config" / name).read_bytes())
         self.assertFalse((self.user_dir / "AppData").exists())
+        self.assertTrue((self.user_dir / "repos").is_dir())
+        self.assertTrue(os.access(self.user_dir / ".config/ghq/pick", os.X_OK))
+        self.assertFalse((self.user_dir / ".config/ghq/pick.ps1").exists())
         self.assertEqual((self.user_dir / ".ssh/sockets").stat().st_mode & 0o777, 0o700)
 
     @unittest.skipUnless(sys.platform == "linux" and shutil.which("chezmoi"), "Linux and chezmoi only")
@@ -95,7 +99,7 @@ class InstallerTests(unittest.TestCase):
                          "LICENSE", "ignored.js"):
                 entry = tarfile.TarInfo("package/" + name)
                 entry.size = 4
-                bundle.addfile(entry, io.BytesIO(b"test"))
+                bundle.addfile(entry, io.BytesIO(b"\xff\x00ab" if name.endswith(".bcmap") else b"test"))
         source = self.repo / "home/.chezmoiexternal.toml"
         manifest = re.sub(r'https://registry[^"]+', archive.as_uri(), source.read_text())
         digest = hashlib.sha256(archive.read_bytes()).hexdigest()
@@ -111,8 +115,28 @@ class InstallerTests(unittest.TestCase):
             else:
                 self.assertEqual(result.returncode, 0, result.stderr)
         for name in ("legacy/build/pdf.mjs", "legacy/build/pdf.worker.mjs", "cmaps/a.bcmap", "LICENSE"):
-            self.assertEqual((viewer / name).read_bytes(), b"test")
+            self.assertEqual((viewer / name).read_bytes(), b"\xff\x00ab" if name.endswith(".bcmap") else b"test")
         self.assertFalse((viewer / "ignored.js").exists())
+
+        # Offline withdrawal also covers binary fonts and CMaps, preserving edits.
+        config = dest / ".config/chezmoi/chezmoi.toml"
+        config.parent.mkdir(exist_ok=True)
+        config.write_text('[data]\ndisabledTools = ["remote-preview"]\n')
+        (viewer / "LICENSE").write_text("edited")
+        # Seed the external archive cache directly. file: URLs skip the cache.
+        url = "https://offline.invalid/pdfjs.tgz"
+        source.write_text(source.read_text().replace(archive.as_uri(), url))
+        cached = dest / ".cache/chezmoi/external" / hashlib.sha256(url.encode()).hexdigest()
+        cached.parent.mkdir(parents=True, exist_ok=True)
+        archive.rename(cached)
+        result = subprocess.run(args[:5], cwd=self.root, env=self.env, capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse((viewer / "cmaps/a.bcmap").exists(), result.stdout + result.stderr)
+        self.assertEqual((viewer / "LICENSE").read_text(), "edited")
+        self.assertFalse(skill.exists())
+        self.assertTrue((dest / ".local/bin/ropen").is_file())
+        backup, = (dest / ".local/state/dotfiles").glob("disabled-*")
+        self.assertEqual((backup / ".local/share/remote-preview/pdfjs/cmaps/a.bcmap").read_bytes(), b"\xff\x00ab")
 
     @unittest.skipUnless(shutil.which("chezmoi"), "requires chezmoi")
     def test_tool_inventory(self):
@@ -127,9 +151,75 @@ class InstallerTests(unittest.TestCase):
         tools = tomllib.loads((self.repo / "home/.chezmoidata.toml").read_text())["toolPaths"]
         self.assertEqual([name for name, _, _ in rows], sorted(tools))
         self.assertIn(["fish", "enabled", ".config/fish"], rows)
-        self.assertIn(["zed", "disabled", ".config/zed"], rows)
+        self.assertIn(["ghq", "enabled", ".config/ghq"], rows)
+        self.assertNotIn("zed", output)  # old disabledTools entries still work
         self.assertIn(["windows-terminal", "skipped", "not applicable on this platform"], rows)
         self.assertFalse((self.user_dir / ".config/fish").exists())
+
+        self.assertEqual(len(rows), 20)
+        for platform in ("linux", "darwin", "windows"):
+            for mode in ("all", "check"):
+                data = json.dumps({"chezmoi": {"os": platform}, "toolsMode": mode})
+                output = subprocess.check_output(
+                    ["chezmoi", "--source", str(self.repo), "--override-data", data,
+                     "execute-template", '{{ template "tools" . }}'], env=self.env, text=True, cwd=self.root)
+                self.assertRegex(output, r"(?m)^zsh +disabled ")
+                self.assertNotIn("Zed", output)
+                if mode == "all":
+                    for name in ("ripgrep", "gh", "folke/snacks.nvim", "tree-sitter-cli", "Maple Mono"):
+                        self.assertIn(name, output)
+                    self.assertEqual("PSFzf" in output, platform == "windows")
+                    self.assertEqual("vscode" in output, platform == "windows")
+                    self.assertEqual("pandoc" in output, platform == "linux")
+                else:
+                    self.assertIn("missing .gitconfig", output)
+                    self.assertRegex(output, r"(?m)^remote-preview +" + ("skipped" if platform == "windows" else "enabled"))
+        self.assertFalse((self.user_dir / ".gitconfig").exists())
+
+    @unittest.skipUnless(sys.platform == "linux" and shutil.which("chezmoi"), "Linux and chezmoi only")
+    def test_independent_tools_disable_and_restore(self):
+        config = self.user_dir / ".config/chezmoi/chezmoi.toml"
+        self.env["XDG_CONFIG_HOME"] = str(config.parent.parent)
+        config.parent.mkdir(parents=True)
+        for name in ("delta", "fzf", "zoxide", "ghq"):
+            (self.bin / name).write_text("#!/bin/sh\nexit 97\n")
+            (self.bin / name).chmod(0o755)
+
+        def apply(disabled):
+            config.write_text('[diff]\npager = "delta"\n[data]\ndisabledTools = ' + json.dumps(disabled) + '\n')
+            result = subprocess.run(["chezmoi", "--source", str(self.repo), "--no-tty", "apply"],
+                                    input="all-overwrite\n", cwd=self.root, env=self.env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        def read(name):
+            return (self.user_dir / name).read_text()
+
+        paths = [".gitconfig.delta", ".config/fish/vendor/fzf", ".config/fish/fzf.fish", ".config/ghq/pick",
+                 ".config/fish/zoxide.fish", ".config/zsh/fzf.zsh", ".config/zsh/zoxide.zsh",
+                 ".local/bin/preview", ".local/bin/pls", ".local/bin/ropen", ".agents/skills/remote-preview"]
+        apply([])
+        self.assertTrue(all((self.user_dir / p).exists() for p in paths))
+        apply(["delta", "fzf", "zoxide", "remote-preview", "ropen"])
+        for path in paths:
+            self.assertFalse((self.user_dir / path).exists(), path)
+        self.assertIn("root = ~/repos", read(".config/ghq/gitconfig"))
+        self.assertNotIn("delta --paging", read(".config/lazygit/config.yml"))
+        self.assertNotIn("FZF_DEFAULT_OPTS", read(".config/fish/colors.fish"))
+        self.assertIn("bass", read(".config/fish/config.fish"))
+        self.assertEqual(tomllib.loads(read(".config/yazi/keymap.toml"))["mgr"]["prepend_keymap"], [])
+        self.assertEqual(list(tomllib.loads(read(".config/yazi/yazi.toml"))["opener"]), ["edit"])
+        for template, expected in [('{{ template "cm-diff" . }}', "plain"),
+                                   ('{{ template "tools" (set . "toolsMode" "check") }}', "picker off (fzf)")]:
+            output = subprocess.check_output(["chezmoi", "--source", str(self.repo), "execute-template", template],
+                                             env=self.env, text=True, cwd=self.root)
+            self.assertIn(expected, output)
+        for disabled, opener in [(["remote-preview"], "client"), (["ropen"], "live")]:
+            apply(disabled)
+            yazi = tomllib.loads(read(".config/yazi/yazi.toml"))
+            self.assertEqual(list(yazi["opener"]), ["edit", opener])
+            self.assertEqual(yazi["open"]["prepend_rules"][0]["use"], [opener, "open"])
+        apply([])
+        self.assertTrue(all((self.user_dir / p).exists() for p in paths))
 
     @unittest.skipUnless(shutil.which("chezmoi"), "requires chezmoi")
     def test_machine_local_tool_selection(self):
@@ -137,7 +227,7 @@ class InstallerTests(unittest.TestCase):
         self.env["XDG_CONFIG_HOME"] = str(config_dir)
         config = config_dir / "chezmoi/chezmoi.toml"
         config.parent.mkdir(parents=True)
-        config.write_text('[data]\ndisabledTools = ["zsh", "zed", "starship"]\n')
+        config.write_text('[data]\ndisabledTools = ["zsh", "starship"]\n')
         preview = self.run_install("--dry-run")
         self.assertNotIn("--formula zsh", preview.stdout)
         self.assertNotIn("ohmyzsh.git", preview.stdout)
@@ -165,11 +255,11 @@ class InstallerTests(unittest.TestCase):
         config.write_text('[data]\ndisabledTools = []\n')
         self.run_install("--links-only")
 
-        paths = [".zprofile", ".zshrc", ".zshrc.linux", ".zshrc.macos",
-                 ".config/zed/settings.json", ".config/starship.toml",
+        paths = [".zprofile", ".zshrc", ".zshrc.linux", ".zshrc.macos", ".config/ghq/gitconfig", ".config/ghq/pick",
+                 ".config/starship.toml",
                  ".config/starship/starship.seth.toml", ".config/fish/config.fish"]
         originals = {p: (self.user_dir / p).read_bytes() for p in paths}
-        keep = [".zshrc.local", ".zsh_history", ".config/fish/config-linux.fish",
+        keep = [".zshrc.local", ".zsh_history", "repos/untouched", ".config/fish/config-linux.fish",
                 ".config/fish/config-local.fish", ".config/fish/fish_variables"]
         for name in keep[1:]:
             (self.user_dir / name).write_text("personal edits\n")
@@ -181,7 +271,7 @@ class InstallerTests(unittest.TestCase):
         eza = self.user_dir / ".config/eza"
         eza.rename(self.root / "eza")
         eza.symlink_to(self.root / "eza", target_is_directory=True)
-        config.write_text('[data]\ndisabledTools = ["zsh", "zed", "starship", "fish", "bat", "eza"]\n')
+        config.write_text('[data]\ndisabledTools = ["zsh", "starship", "fish", "bat", "eza", "ghq"]\n')
 
         def chezmoi(*args, answers=""):
             result = subprocess.run(["chezmoi", "--source", str(self.repo), "--no-pager", "--no-tty", *args],
@@ -189,7 +279,7 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             return result
 
-        self.assertIn(".config/zed/settings.json", chezmoi("diff", "-i", "scripts").stdout)
+        self.assertIn(".config/starship.toml", chezmoi("diff", "-i", "scripts").stdout)
         chezmoi("apply", "--dry-run")
         chezmoi("apply", str(self.user_dir / ".gitconfig"))
         self.assertTrue(all((self.user_dir / p).exists() for p in originals))
@@ -210,7 +300,7 @@ class InstallerTests(unittest.TestCase):
         self.assertNotIn("withdraw", chezmoi("status").stdout)
         config.write_text('[data]\ndisabledTools = ["fish", "bat", "eza"]\n')
         # chezmoi asks before recreating previously deployed paths now missing.
-        chezmoi("apply", answers="overwrite\n" * 12)
+        chezmoi("apply", answers="all-overwrite\n")
         for path, content in originals.items():
             if not path.startswith(".config/fish/"):
                 self.assertEqual((self.user_dir / path).read_bytes(), content)
@@ -266,12 +356,13 @@ class InstallerTests(unittest.TestCase):
         self.assertIn("Setup completed with", result.stdout)
         self.assertIn("brew install --formula fish", result.stdout)
 
-    def test_linux_skips_macos_casks(self):
+    def test_platform_packages(self):
         result = self.run_install(code='OS=linux; DRY_RUN=true; install_packages')
         self.assertNotIn("--cask", result.stdout)
         self.assertIn("--formula pandoc", result.stdout)
         result = self.run_install(code='OS=macos; DRY_RUN=true; install_packages')
-        self.assertIn("--cask zed", result.stdout)
+        self.assertNotIn("--cask", result.stdout)
+        self.assertNotIn("--formula peco", result.stdout)
         self.assertNotIn("--formula pandoc", result.stdout)
 
     def test_unknown_option_fails_before_writes(self):

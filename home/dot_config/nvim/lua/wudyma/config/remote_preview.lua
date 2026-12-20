@@ -2,9 +2,6 @@
 if vim.fn.has("linux") == 0 or (not vim.env.REX_BLOCK and vim.env.TERM_PROGRAM ~= "rex") then
 	return
 end
-if vim.fn.executable("preview") ~= 1 or vim.fn.executable("ropen") ~= 1 then
-	return
-end
 
 local function launch(cmd, target)
 	if not target or target == "" then
@@ -50,21 +47,25 @@ end
 local function map(keys, label, callback)
 	vim.keymap.set("n", "<leader>" .. keys, callback, { desc = label, silent = true })
 end
-map("fp", "Live preview saved file", function()
-	launch("preview", vim.api.nvim_buf_get_name(0))
-end)
-map("lp", "Live preview compiled PDF", function()
-	local file = latex_pdf()
-	if file then launch("preview", file) end
-end)
-map("fo", "Open saved file on Rex client", function()
-	launch("ropen", vim.api.nvim_buf_get_name(0))
-end)
-map("fu", "Open path or URL under cursor", function()
-	local url = vim.fn.expand("<cWORD>"):match("https?://[^%s<>%]%)]*")
-	local path = vim.fn.expand("<cfile>")
-	if not url and path ~= "" and not path:match("^/") then
-		path = vim.fs.joinpath(vim.fn.expand("%:p:h"), path)
-	end
-	launch("ropen", url or path)
-end)
+if vim.fn.executable("preview") == 1 then
+	map("fp", "Live preview saved file", function()
+		launch("preview", vim.api.nvim_buf_get_name(0))
+	end)
+	map("lp", "Live preview compiled PDF", function()
+		local file = latex_pdf()
+		if file then launch("preview", file) end
+	end)
+end
+if vim.fn.executable("ropen") == 1 then
+	map("fo", "Open saved file on Rex client", function()
+		launch("ropen", vim.api.nvim_buf_get_name(0))
+	end)
+	map("fu", "Open path or URL under cursor", function()
+		local url = vim.fn.expand("<cWORD>"):match("https?://[^%s<>%]%)]*")
+		local path = vim.fn.expand("<cfile>")
+		if not url and path ~= "" and not path:match("^/") then
+			path = vim.fs.joinpath(vim.fn.expand("%:p:h"), path)
+		end
+		launch("ropen", url or path)
+	end)
+end

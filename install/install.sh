@@ -6,6 +6,7 @@ LINKS_ONLY=false
 PLUGINS_ONLY=false
 ZSH_DISABLED=false
 FISH_DISABLED=false
+PREVIEW_DISABLED=false
 FAILURES=()
 
 parse_args() {
@@ -141,13 +142,11 @@ install_packages() {
         disabled=$(chezmoi --source "$DOTFILES_DIR" execute-template '{{ get . "disabledTools" | default list | join " " }}') || return 1
         case " $disabled " in *" zsh "*) ZSH_DISABLED=true ;; esac
         case " $disabled " in *" fish "*) FISH_DISABLED=true ;; esac
+        case " $disabled " in *" remote-preview "*) PREVIEW_DISABLED=true ;; esac
     fi
     install_package_manifest --formula "$DOTFILES_DIR/install/packages/formulae.txt"
-    if [ "$OS" = macos ]; then
-        install_package_manifest --cask "$DOTFILES_DIR/install/packages/macos-casks.txt"
-    else
+    if [ "$OS" = linux ]; then
         install_package_manifest --formula "$DOTFILES_DIR/install/packages/linux-formulae.txt"
-        info "Install Zed using your Linux distribution's supported packages."
     fi
 }
 
@@ -195,7 +194,7 @@ install_extra_tools() {
         fi
     fi
 
-    if [ "$OS" = linux ]; then
+    if [ "$OS" = linux ] && ! $PREVIEW_DISABLED; then
         if $DRY_RUN; then
             info "[dry-run] ensure Python 3.11+ for remote previews"
         else
@@ -294,6 +293,9 @@ install_recommended_tools() {
 apply_dotfiles() {
     header "Applying dotfiles with chezmoi"
     maybe chezmoi --source "$DOTFILES_DIR" --less-interactive apply
+    if [ -f "$HOME/.config/ghq/gitconfig" ]; then
+        maybe mkdir -p "$HOME/repos"
+    fi
     maybe mkdir -p ~/.ssh/config.d ~/.ssh/sockets
     maybe chmod 700 ~/.ssh ~/.ssh/sockets
 }
@@ -302,13 +304,10 @@ apply_dotfiles() {
 post_install() {
     header "Post-install setup"
 
-    if [ "$OS" = linux ]; then
+    if [ "$OS" = linux ] && ! $PREVIEW_DISABLED; then
         maybe "$HOME/.local/bin/preview" --doctor ||
             warn "Preview dependencies incomplete. Check preview --doctor in a Linux user session."
     fi
-
-    # ghq root
-    maybe mkdir -p ~/repos
 
     # Set fish as default shell
     if $FISH_DISABLED; then return; fi

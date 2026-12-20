@@ -1,6 +1,9 @@
 {{- if ne .chezmoi.os "windows" -}}
 {{- $plan := includeTemplate ".chezmoitemplates/withdraw.json.tmpl" . | fromJson -}}
-{{- if $plan -}}
+{{- $pdf := ".local/share/remote-preview/pdfjs" -}}
+{{- $removePdf := and (eq .chezmoi.os "linux") (has "remote-preview" (get . "disabledTools" | default list))
+                      (lstat (joinPath .chezmoi.destDir $pdf)) -}}
+{{- if or $plan $removePdf -}}
 #!/bin/sh
 set -eu
 umask 077
@@ -38,6 +41,27 @@ withdraw() {
 }
 {{ range $path, $item := $plan -}}
 withdraw {{ $path | shellQuote }} {{ $item.root | shellQuote }} {{ $item.hash | shellQuote }}
+{{ end -}}
+{{ if $removePdf -}}
+# JSON dumps cannot preserve arbitrary binary font and CMap bytes. Compare
+# against an offline archive of the pinned assets, never against a local hash list.
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+pdf={{ $pdf | shellQuote }}
+if DOTFILES_SKIP_PDFJS=0 {{ .chezmoi.executable | shellQuote }} \
+    --source {{ .chezmoi.config.sourceDir | shellQuote }} --destination "$home" \
+    --config {{ .chezmoi.configFile | shellQuote }} --cache {{ .chezmoi.cacheDir | shellQuote }} \
+    --persistent-state "$tmp/state" --refresh-externals=never --override-data '{"disabledTools":[],"cachedPdfOnly":true}' \
+    archive --format=tar "$home/$pdf" > "$tmp/pdf.tar"; then
+    tar -xf "$tmp/pdf.tar" -C "$tmp"
+    (cd "$tmp" && find "$pdf" -type f) > "$tmp/assets"
+    while IFS= read -r asset; do
+        hash=$(sha256sum < "$tmp/$asset")
+        withdraw "$asset" "$pdf" "${hash%% *}"
+    done < "$tmp/assets"
+else
+    echo 'Keeping PDF.js because the cached archive could not be verified.' >&2
+fi
 {{ end -}}
 {{- end -}}
 {{- end -}}

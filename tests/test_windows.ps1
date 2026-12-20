@@ -25,6 +25,7 @@ try {
                     'astral-sh.uv','Oven-sh.Bun','junegunn.fzf','Starship.Starship','dandavison.delta') {
         Assert ($id -in $packages) "missing package $id"
     }
+    Assert ('ZedIndustries.Zed' -notin $packages) 'retired editor still installed'
     Assert (($packages | Sort-Object -Unique).Count -eq $packages.Count) 'duplicate package'
 
     # Simulate the WinGet layouts without writing to the registry or running a binary.
@@ -134,17 +135,40 @@ try {
         Assert ((Get-Content $file) -eq '# keep') 'replaced existing chezmoi config'
     }
 
+    $ghqDir = Join-Path $env:USERPROFILE '.config/ghq'
+    Copy-Item -Recurse (Join-Path $PSScriptRoot '../home/dot_config/ghq') -Destination $ghqDir
+    & {
+        function Get-Command { 'ghq.exe' }
+        function ghq { $global:LASTEXITCODE = 0; Join-Path $env:USERPROFILE 'repos' }
+        Initialize-Ghq
+        Assert (Test-Path (Join-Path $env:USERPROFILE 'repos') -PathType Container) 'links-only skipped the ghq root'
+    }
     & {
         function eza { $script:EzaArguments = @($args) }
         function git { $script:GitArguments = @($args) }
         function chezmoi {
             $script:CmArguments = @($args)
             $global:LASTEXITCODE = 0
-            if ($args[0] -eq 'git') { 'repo with spaces' }
+            if ($args[0] -eq 'git') { $checkout }
         }
+        $checkout = 'repo with spaces'
         function lazygit { $script:LazyArguments = @($args) }
-        function ghq { 'unused' }
-        function fzf { $null }
+        $root = Join-Path $env:USERPROFILE 'repos'
+        $project = Join-Path $root 'github.com/team/project [中]'
+        New-Item -ItemType Directory -Path $project -Force | Out-Null
+        function ghq {
+            if ($args[0] -eq 'root') { $root }
+            else { $checkout.Replace('/', '\'); $project; $project }
+        }
+        function fzf {
+            $global:LASTEXITCODE = 0
+            $rows = @($input)
+            Assert ($rows.Count -eq 2) 'duplicate ghq results'
+            Assert ($rows[0].EndsWith("`t  dotfiles`tchezmoi")) 'missing dotfiles'
+            Assert ($rows[1].EndsWith("`t  project [中]`tteam")) 'missing ghq project/owner'
+            Assert ('--with-nth=2..' -in $args) 'picker displays absolute paths'
+            if ($choose) { $rows[1] } else { $global:LASTEXITCODE = 130 }
+        }
         function fd {}
         function Get-Module { $null }
         function Set-PSReadLineOption {}
@@ -160,16 +184,27 @@ try {
         Assert ((Get-Alias gc).Definition -eq 'Get-Content') 'overrode gc'
         cm tools
         Assert ($script:CmArguments[0] -eq 'execute-template') 'cm tools missing'
+        foreach ($mode in 'all','check') {
+            cm tools "--$mode"
+            Assert ($script:CmArguments[1] -match "toolsMode.*$mode") "cm tools --$mode missing"
+        }
         cm diff 'some file'
         Assert (($script:CmArguments -join '|') -eq 'diff|some file') 'cm arguments changed'
         cmg '--debug'
         Assert (($script:LazyArguments -join '|') -eq '-p|repo with spaces|--debug') 'cmg path changed'
-        foreach ($key in 'Ctrl+f','Ctrl+d','Alt+c','RightArrow') {
+        foreach ($key in 'Ctrl+f','Ctrl+]','Ctrl+d','Alt+c','RightArrow') {
             Assert ($key -in $script:Chords) "missing binding $key"
         }
         $previousLocation = Get-Location
+        $checkout = $env:USERPROFILE
+        $choose = $false
         Select-DotfilesProject
         Assert ((Get-Location).Path -eq $previousLocation.Path) 'cancelled picker changed location'
+        $choose = $true
+        try {
+            Select-DotfilesProject
+            Assert ((Get-Location).Path -eq $project) 'project path changed'
+        } finally { Set-Location -LiteralPath $previousLocation.Path }
     }
 
     & {

@@ -8,8 +8,8 @@
   gpgSign = true
   # Show the staged diff in the commit-message editor.
   verbose = true
-[ghq]
-  root = ~/repos
+[include]
+  path = ~/.config/ghq/gitconfig
 [init]
   defaultBranch = main
 [fetch]

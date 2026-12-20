@@ -24,7 +24,6 @@ class ConfigTests(unittest.TestCase):
                     tomllib.load(stream)
 
     def test_json_configs(self):
-        # Zed intentionally uses JSON with comments and trailing commas.
         paths = [REPO / 'home/private_dot_claude/settings.json',
                  REPO / 'install/packages/winget.json',
                  REPO / 'home/dot_config/fish/vendor/manifest.json']
@@ -59,6 +58,8 @@ class ConfigTests(unittest.TestCase):
             self.assertTrue((home / '.claude/CLAUDE.md').is_file())
             self.assertFalse((home / '.claude/settings.json').exists())
             self.assertFalse((home / '.config/fish').exists())
+            self.assertTrue((home / '.config/ghq/pick.ps1').is_file())
+            self.assertFalse((home / '.config/ghq/pick').exists())
             terminal, = home.glob('AppData/Local/Packages/*/LocalState/settings.json')
             settings = json.loads(terminal.read_text(encoding='utf-8'))
             self.assertEqual(settings['profiles']['defaults']['cursorShape'], 'bar')
@@ -77,20 +78,13 @@ class ConfigTests(unittest.TestCase):
             merino = ('484F58 FF7B72 3FB950 D29922 58A6FF BC8CFF 39C5CF B1BAC4 '
                       '6E7681 FFA198 56D364 E3B341 79C0FF D2A8FF 56D4DD FFFFFF').split()
             roaming = home / 'AppData/Roaming'
-            zed = json.loads((roaming / 'Zed/themes/Pulse.json').read_text())['themes'][0]['style']
             for i, color in enumerate(('black', 'red', 'green', 'yellow', 'blue', 'purple', 'cyan', 'white')):
                 for offset, key in ((0, color), (8, 'bright' + color.title())):
                     rgb = rex[f'Ansi {i + offset} Color']
                     value = '#' + ''.join(f'{round(rgb[c + " Component"] * 255):02X}' for c in ('Red', 'Green', 'Blue'))
                     self.assertEqual(value, '#' + merino[i + offset])
                     self.assertEqual(scheme[key], value)
-                    ansi = ('bright_' if offset else '') + color.replace('purple', 'magenta')
-                    self.assertEqual(zed['terminal.ansi.' + ansi], value)
             self.assertEqual(scheme['cursorColor'], palette['signal'])
-            self.assertEqual(zed['syntax']['keyword']['color'], palette['branch'])
-            self.assertEqual(zed['editor.active_line_number'], palette['path'])
-            self.assertEqual(zed['editor.active_line.background'], '#151C25')
-            self.assertEqual(zed['border'], '#36495C')
             self.assertEqual(scheme['selectionBackground'], '#1C354B')
             syntax = (roaming / 'bat/themes/Pulse.tmTheme').read_bytes()
             self.assertEqual(plistlib.loads(syntax)['name'], 'Pulse')
@@ -176,12 +170,6 @@ class ConfigTests(unittest.TestCase):
                                 capture_output=True, text=True, check=True)
         endings = [line.rsplit(': ', 1)[1] for line in result.stdout.splitlines()]
         self.assertEqual(endings, ['crlf', 'crlf', 'crlf', 'crlf', 'lf'])
-
-    @unittest.skipUnless(shutil.which('oxfmt'), 'oxfmt is not installed')
-    def test_zed_jsonc_syntax_and_format(self):
-        result = subprocess.run(['oxfmt', '--check', 'home/dot_config/zed/settings.json'], cwd=REPO,
-                                capture_output=True, text=True, timeout=20)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     @unittest.skipUnless(all(shutil.which(c) for c in ('bat', 'eza', 'chezmoi')), 'bat/eza/chezmoi required')
     def test_bat_and_eza_without_user_theme_cache(self):

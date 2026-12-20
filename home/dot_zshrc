@@ -66,8 +66,15 @@ command -v nvim >/dev/null 2>&1 && alias vim="nvim"
 # Utility aliases shared with fish
 alias g="git"
 function cm() {
-    if [[ $# == 1 && $1 == tools ]]; then
-        chezmoi execute-template '{{ template "tools" . }}'
+    if [[ $1 == tools ]]; then
+        case "$*" in
+            tools) chezmoi execute-template '{{ template "tools" . }}' ;;
+            'tools --all') chezmoi execute-template '{{ template "tools" (set . "toolsMode" "all") }}' ;;
+            'tools --check') chezmoi execute-template '{{ template "tools" (set . "toolsMode" "check") }}' ;;
+            *) print -u2 'Usage: cm tools [--all | --check]'; return 2 ;;
+        esac
+    elif [[ $1 == diff && $(chezmoi execute-template '{{ template "cm-diff" . }}') == plain ]]; then
+        chezmoi --no-pager "$@"
     else
         chezmoi "$@"
     fi
@@ -81,50 +88,10 @@ function cmg() {
 alias c="claude"
 alias "claude-yolo"="claude --dangerously-skip-permissions"
 
-# fzf shell integration (Ctrl-R history, Ctrl-T files, Alt-C cd). Only for
-# interactive shells (these bind zle widgets). Prefer sourcing only
-# key-bindings.zsh so Tab completion is untouched, matching fish (whose
-# fzf.fish doesn't override Tab). Fall back to `fzf --zsh` (which also
-# installs completion) if the shell dir is absent.
-if [[ -o interactive ]] && command -v fzf >/dev/null 2>&1; then
-    fzf_shell_dir=""
-    if [[ -n ${HOMEBREW_PREFIX:-} ]]; then
-        fzf_shell_dir="$HOMEBREW_PREFIX/opt/fzf/shell"
-    fi
-    if [ -n "$fzf_shell_dir" ] && [ -f "$fzf_shell_dir/key-bindings.zsh" ]; then
-        source "$fzf_shell_dir/key-bindings.zsh"
-    else
-        eval "$(fzf --zsh)" 2>/dev/null
-    fi
-    unset fzf_shell_dir
-fi
-
-# Fish parity: Ctrl-F jumps to a directory via fzf (ghq root, ~/Developments,
-# or the current directory), mirroring fish's fzf_change_directory function.
-if [[ -o interactive ]] && command -v fzf >/dev/null 2>&1 && command -v ghq >/dev/null 2>&1; then
-    function fzf_change_directory() {
-        local dir candidate
-        dir=$( {
-            printf '%s\n' "$HOME/.config"
-            ghq list -p
-            for candidate in "$PWD"/*(/N) "$HOME"/Developments/*/*(/N); do
-                printf '%s\n' "$candidate"
-            done
-        } | awk '!a[$0]++' | fzf )
-        if [ -n "$dir" ] && [ -d "$dir" ]; then
-            builtin cd -- "$dir" && zle reset-prompt
-        fi
-    }
-    zle -N fzf_change_directory
-    bindkey '^F' fzf_change_directory
-fi
-
-# ── Initialize zoxide and starship ───────────────────────────────────
-# zoxide   → frecency-based `cd`/`z`
-# starship → Pulse prompt (shared with Fish)
-if command -v zoxide >/dev/null 2>&1; then
-    eval "$(zoxide init zsh)"
-fi
+for hook in fzf zoxide; do
+    [[ ! -f "$HOME/.config/zsh/$hook.zsh" ]] || source "$HOME/.config/zsh/$hook.zsh"
+done
+unset hook
 if command -v starship >/dev/null 2>&1; then
     eval "$(starship init zsh)"
 fi

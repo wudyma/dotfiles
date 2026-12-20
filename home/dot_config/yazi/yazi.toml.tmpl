@@ -1,0 +1,54 @@
+# yazi — main config
+# https://yazi-rs.github.io/docs/configuration/yazi
+
+[mgr]
+# Show hidden files by default
+show_hidden = true
+# Sort naturally: 1.md, 2.md, 10.md.
+sort_by = "natural"
+sort_dir_first = true
+sort_reverse = false
+# Sensible column ratio: [parent, current, preview]
+ratio = [1, 3, 4]
+
+[preview]
+# Image preview max size
+max_width = 1000
+max_height = 1000
+
+[opener]
+# Open text files in Neovim in the same terminal
+edit = [
+    { run = 'nvim %s', block = true, for = "unix" },
+    { run = 'nvim %s', block = true, for = "windows" },
+]
+
+{{ $disabled := get . "disabledTools" | default list -}}
+{{ $live := and (eq .chezmoi.os "linux") (not (has "remote-preview" $disabled)) -}}
+{{ $client := and (eq .chezmoi.os "linux") (not (has "ropen" $disabled)) -}}
+{{ if $live -}}
+live = [
+    { run = 'preview --yazi %s', desc = "Live preview", for = "linux" },
+]
+{{ end -}}
+{{ if $client -}}
+client = [
+    { run = 'ropen -- %s', desc = "Open on client (download)", for = "linux" },
+]
+
+{{ end }}
+{{ if or $live $client -}}
+{{ $preview := ternary (list "live") (list) $live -}}
+{{ $download := ternary (list "client") (list) $client -}}
+{{ $open := append $download "open" -}}
+{{ $media := concat $preview $open -}}
+[open]
+prepend_rules = [
+    { mime = "application/pdf", use = {{ $media | toJson }} },
+    { mime = "image/{png,jpeg,gif,webp,svg+xml,avif}", use = {{ $media | toJson }} },
+    { mime = "text/html", use = {{ concat $preview (list "edit") $download | toJson }} },
+    { url = "*.{md,markdown}", use = {{ concat (list "edit") $preview $download | toJson }} },
+    { mime = "{image,audio,video}/*", use = {{ $open | toJson }} },
+    { url = "*.{doc,docx,xls,xlsx,ppt,pptx,epub,odt,ods,odp}", use = {{ $open | toJson }} },
+]
+{{ end -}}

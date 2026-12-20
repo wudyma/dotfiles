@@ -1,15 +1,16 @@
 {{- $roots := list -}}
 {{- range $tool := get . "disabledTools" | default list -}}
-  {{- $roots = concat $roots (index $.toolPaths $tool) -}}
+  {{- $roots = concat $roots (get $.toolPaths $tool | default list) -}}
 {{- end -}}
 {{- $plan := dict -}}
 {{- if $roots -}}
   {{- /* Render without tool opt-outs, keeping platform rules and template expansion.
          The outer apply holds the real state lock. Dump only needs a read-only view. */ -}}
+  {{- $data := dict "chezmoi" (dict "os" .chezmoi.os) "disabledTools" (list) "skipPdfAssets" true -}}
   {{- $targets := output .chezmoi.executable "--source" .chezmoi.config.sourceDir
       "--destination" .chezmoi.destDir "--config" .chezmoi.configFile
       "--persistent-state" (joinPath .chezmoi.cacheDir "withdraw-preview.boltdb")
-      "--override-data" "{\"disabledTools\":[]}" "dump" "--include=files,symlinks" "--format=json" | fromJson -}}
+      "--override-data" (toJson $data) "dump" "--include=files,symlinks" "--format=json" | fromJson -}}
   {{- range $name, $entry := $targets -}}
     {{- $path := replace "\\" "/" $name -}}
     {{- $root := "" -}}

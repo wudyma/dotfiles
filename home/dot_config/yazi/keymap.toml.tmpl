@@ -1,5 +1,9 @@
 [mgr]
 prepend_keymap = [
+{{ if not (has "remote-preview" (get . "disabledTools" | default list)) -}}
     { on = ["g", "p"], run = "shell -- preview --yazi %s", desc = "Live preview in Rex" },
+{{ end -}}
+{{ if not (has "ropen" (get . "disabledTools" | default list)) -}}
     { on = ["g", "o"], run = "shell -- ropen -- %s", desc = "Open on client (download)" },
+{{ end -}}
 ]

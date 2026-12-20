@@ -49,7 +49,7 @@ maintains Actions pins; concurrency and job timeouts limit superseded work.
 | Area | Update |
 | --- | --- |
 | Fish/Zsh | Explicit `brew shellenv` shell; deduplicated binary/plugin paths; preserved inherited locale and local overrides; Bun/Cargo paths in both shells; conditional architecture-specific TeX and K3s defaults. NVM only loads interactively. |
-| Navigation | Zsh uses `ghq list -p` and quoted glob results instead of parsing `ls` output. PowerShell forwards eza arguments and leaves the current directory unchanged when the picker is cancelled. |
+| Navigation | Fish, Zsh and PowerShell use `ghq list -p` and the active chezmoi checkout for project search. Cancelling leaves the current directory unchanged. |
 | Yazi | Current `[mgr]` table and `%s` argument placeholders; Windows edit opener; prepend media rules while retaining default text/directory fallbacks. Removed unsupported preview setting and media-to-editor override. |
 | tmux/SSH | Platform-specific directory openers; native macOS clipboard; hashed SSH socket paths; per-host compression. |
 | Neovim | Modern diagnostic jump API; corrected key descriptions and Telescope defaults; organize imports before formatting; restrict oxlint to JS/TS; fix LaTeX server list handling, socket reuse, and asynchronous browser opening. |

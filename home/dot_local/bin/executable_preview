@@ -5,7 +5,12 @@ script="$HOME/.agents/skills/remote-preview/scripts/live.py"
 if [ "${1-}" = --yazi ]; then
     shift
     if [ -z "${REX_BLOCK-}" ] && [ "${TERM_PROGRAM-}" != rex ]; then
-        exec ropen "$@"
+        if command -v ropen >/dev/null 2>&1; then exec ropen "$@"; fi
+        if [ "$(uname -s)" = Darwin ]; then exec /usr/bin/open "$@"; fi
+        if [ -n "${DISPLAY-}${WAYLAND_DISPLAY-}" ] && command -v xdg-open >/dev/null 2>&1; then
+            for file do xdg-open "$file"; done
+            exit 0
+        fi
     fi
     for file do
         "$0" -- "$file" || exit $?

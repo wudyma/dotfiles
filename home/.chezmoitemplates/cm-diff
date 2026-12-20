@@ -1,0 +1,5 @@
+{{- /* Respect other pagers and leave the machine-local chezmoi config alone. */ -}}
+{{- if and (eq .chezmoi.config.diff.pager "delta")
+           (or (has "delta" (get . "disabledTools" | default list)) (not (lookPath "delta"))) -}}
+plain
+{{- end -}}

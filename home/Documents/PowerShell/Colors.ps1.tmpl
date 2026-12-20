@@ -1,9 +1,11 @@
 {{- $p := (include "dot_config/starship.toml" | fromToml).palettes.pulse -}}
 $PulseHistoryColor = "`e[38;2;{{ template "rgb" $p.history }}m"
 $PulseLineColor = "`e[38;2;{{ template "rgb" $p.line }}m"
+{{ if not (has "fzf" (get . "disabledTools" | default list)) -}}
 if (!$env:FZF_DEFAULT_OPTS -and !$env:FZF_DEFAULT_OPTS_FILE -and !$env:NO_COLOR) {
     $env:FZF_DEFAULT_OPTS = '--layout=reverse --border {{ template "fzf" $p }}'
 }
+{{ end -}}
 if (!(Get-Command Set-PSReadLineOption -ErrorAction SilentlyContinue)) { return }
 Set-PSReadLineOption -Colors @{
     Command = '{{ $p.added }}'

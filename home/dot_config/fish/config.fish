@@ -53,13 +53,27 @@ if type -q eza
 end
 alias g git
 function cm --wraps chezmoi
-    if test (count $argv) -eq 1; and test "$argv[1]" = tools
-        chezmoi execute-template '{{ template "tools" . }}'
+    if test "$argv[1]" = tools
+        switch "$argv[2..-1]"
+            case ''
+                chezmoi execute-template '{{ template "tools" . }}'
+            case --all
+                chezmoi execute-template '{{ template "tools" (set . "toolsMode" "all") }}'
+            case --check
+                chezmoi execute-template '{{ template "tools" (set . "toolsMode" "check") }}'
+            case '*'
+                echo 'Usage: cm tools [--all | --check]' >&2
+                return 2
+        end
+    else if test "$argv[1]" = diff; and test "$(chezmoi execute-template '{{ template "cm-diff" . }}')" = plain
+        chezmoi --no-pager $argv
     else
         chezmoi $argv
     end
 end
 complete -c cm -n __fish_use_subcommand -a tools -d 'List dotfiles tools and configuration paths'
+complete -c cm -n '__fish_seen_subcommand_from tools' -l all -d 'Include packages and plugins'
+complete -c cm -n '__fish_seen_subcommand_from tools' -l check -d 'Check deployed files and dependencies'
 function cmg --wraps lazygit --description 'Open the chezmoi repository in Lazygit'
     set -l repo (chezmoi git -- rev-parse --show-toplevel); or return
     lazygit -p "$repo" $argv
@@ -109,17 +123,15 @@ function d --description 'Show numbered recent directories'
     end
 end
 
-# fzf.fish uses these lower-case variables; preserve local overrides.
-if type -q bat; and not set -q fzf_preview_file_cmd
-    set -g fzf_preview_file_cmd 'bat --paging=never --style=numbers --color=always --line-range=:500 --'
-end
-if type -q eza; and not set -q fzf_preview_dir_cmd
-    set -g fzf_preview_dir_cmd 'eza --all --color=always --icons=always --'
+set -l plugins bass
+if test -f "$config_dir/fzf.fish"; and type -q fzf
+    source "$config_dir/fzf.fish"
+    set -p plugins fzf
 end
 
 # Load complete vendored plugins after platform PATH and local overrides.
 set -l vendor_dir "$config_dir/vendor"
-for plugin in fzf bass
+for plugin in $plugins
     if not contains -- "$vendor_dir/$plugin/functions" $fish_function_path
         set -p fish_function_path "$vendor_dir/$plugin/functions"
     end
@@ -128,7 +140,6 @@ for plugin in fzf bass
     end
     if test "$plugin" = fzf
         # The snippet resets user bindings when sourced a second time.
-        type -q fzf; or continue
         set -q _fzf_search_vars_command; and continue
     end
     for snippet in "$vendor_dir/$plugin/conf.d/"*.fish
@@ -137,9 +148,7 @@ for plugin in fzf bass
 end
 
 # ── Initialize zoxide and starship ────────────────────────────────────
-if type -q zoxide
-    zoxide init fish | source
-end
+test -f "$config_dir/zoxide.fish"; and source "$config_dir/zoxide.fish"
 if type -q starship
     starship init fish | source
     if not set -q STARSHIP_CONFIG; and test -f "$config_dir/../starship/pulse-narrow.toml"; and functions -q enable_transience

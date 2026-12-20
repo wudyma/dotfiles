@@ -18,11 +18,6 @@ home/dot_config/nvim/nvim-pack-lock.json
 # Yazi plugins and flavors
 home/dot_config/yazi/flavors
 
-# Zed
-home/dot_config/zed/.tmp*
-home/dot_config/zed/embeddings
-home/dot_config/zed/prompts
-
 # Editor backups, sessions, and tags
 *.sw[po]
 *#

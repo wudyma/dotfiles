@@ -5,8 +5,15 @@ function which($command) {
 function ln($link, $target) { New-Item -ItemType SymbolicLink -Path $link -Target $target }
 
 function cm {
-    if ($args.Count -eq 1 -and $args[0] -eq 'tools') {
-        chezmoi execute-template '{{ template `tools` . }}'
+    if ($args[0] -eq 'tools') {
+        switch ($args -join ' ') {
+            'tools'         { chezmoi execute-template '{{ template `tools` . }}' }
+            'tools --all'   { chezmoi execute-template '{{ template `tools` (set . `toolsMode` `all`) }}' }
+            'tools --check' { chezmoi execute-template '{{ template `tools` (set . `toolsMode` `check`) }}' }
+            default { throw 'Usage: cm tools [--all | --check]' }
+        }
+    } elseif ($args[0] -eq 'diff' -and (chezmoi execute-template '{{ template `cm-diff` . }}') -eq 'plain') {
+        chezmoi --no-pager @args
     } else {
         chezmoi @args
     }

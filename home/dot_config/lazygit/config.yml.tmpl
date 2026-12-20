@@ -13,7 +13,7 @@ gui:
     cherryPickedCommitFgColor: ["{{ $p.branch }}"]
     unstagedChangesColor: ["{{ $p.warm }}"]
     defaultFgColor: ["{{ $p.text }}"]
-{{ if lookPath "delta" -}}
+{{ if and (lookPath "delta") (not (has "delta" (get . "disabledTools" | default list))) -}}
 git:
   diffRenderers:
     - command: delta --paging=never

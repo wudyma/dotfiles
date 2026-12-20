@@ -16,7 +16,6 @@ fzf
 fd
 ripgrep
 ghq
-peco
 jq
 node
 gcc

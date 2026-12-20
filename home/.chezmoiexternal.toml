@@ -1,8 +1,15 @@
-{{ if and (eq .chezmoi.os "linux") (ne (env "DOTFILES_SKIP_PDFJS") "1") }}
+{{ if and (eq .chezmoi.os "linux") (ne (env "DOTFILES_SKIP_PDFJS") "1")
+          (not (has "remote-preview" (get . "disabledTools" | default list)))
+          (not (get . "skipPdfAssets")) }}
+{{ $url := "https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-6.2.108.tgz" -}}
+{{ if get . "cachedPdfOnly" -}}
+{{ $archive := joinPath .chezmoi.cacheDir "external" (sha256sum $url) -}}
+{{ $url = urlJoin (dict "scheme" "file" "path" $archive) -}}
+{{ end -}}
 # Browser assets only. Never run package scripts or install the entire npm package.
 [".local/share/remote-preview/pdfjs"]
     type = "archive"
-    url = "https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-6.2.108.tgz"
+    url = {{ $url | quote }}
     checksum.sha256 = "b3e68d5cda70551a90b3f771419d379e20fc788ce056fa32de73608e01df47f4"
     stripComponents = 1
     include = [

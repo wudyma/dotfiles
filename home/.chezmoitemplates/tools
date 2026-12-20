@@ -1,25 +1,85 @@
-{{- /* Let chezmoi resolve platform and dependency rules before local opt-outs. */ -}}
+{{- $mode := get . "toolsMode" -}}
+{{- $disabled := get . "disabledTools" | default list -}}
+{{- $os := .chezmoi.os -}}
+{{- /* Only inspect file names. Listing tools must never download PDF.js. */ -}}
+{{- $data := dict "chezmoi" (dict "os" $os) "disabledTools" (list) "skipPdfAssets" true -}}
 {{- $entries := output .chezmoi.executable "--source" .chezmoi.config.sourceDir
     "--destination" .chezmoi.destDir "--config" .chezmoi.configFile
-    "--override-data" "{\"disabledTools\":[]}" "managed" "--path-style=all" "--format=json" | fromJson -}}
-{{- $disabled := get . "disabledTools" | default list -}}
-{{- printf "%-18s %-11s %s\n" "TOOL" "CONFIG" "PATHS (relative to home)" -}}
+    "--override-data" (toJson $data) "managed" "--include=files,symlinks" "--path-style=all" "--format=json" | fromJson -}}
+{{- $files := dict -}}
+{{- range $path, $entry := $entries -}}
+  {{- $_ := set $files (replace "\\" "/" $path) $entry.absolute -}}
+{{- end -}}
+{{- $pdf := ".local/share/remote-preview/pdfjs" -}}
+{{- if and (eq $os "linux") (ne (env "DOTFILES_SKIP_PDFJS") "1") -}}
+  {{- range list "legacy/build/pdf.mjs" "legacy/build/pdf.worker.mjs" -}}
+    {{- $_ := set $files (printf "%s/%s" $pdf .) (joinPath $.chezmoi.destDir $pdf .) -}}
+  {{- end -}}
+{{- end -}}
+{{- $excluded := list -}}
+{{- range $disabled -}}
+  {{- $excluded = concat $excluded (get $.toolPaths . | default list) -}}
+{{- end -}}
+{{- if $mode -}}
+  {{- printf "%-18s %-11s %-9s %s\n" "TOOL" "CONFIG" "ON PATH" (ternary "CHECK" "INTEGRATION" (eq $mode "check")) -}}
+{{- else -}}
+  {{- printf "%-18s %-11s %s\n" "TOOL" "CONFIG" "PATHS (relative to home)" -}}
+{{- end -}}
 {{- range $tool, $roots := .toolPaths -}}
   {{- $paths := list -}}
-  {{- range $roots -}}
-    {{- if or (hasKey $entries .) (hasKey $entries (replace "/" $.chezmoi.pathSeparator .)) -}}
-      {{- $paths = append $paths . -}}
+  {{- $issues := list -}}
+  {{- $state := "enabled" -}}
+  {{- if has $tool $disabled }}{{ $state = "disabled" }}{{ end -}}
+  {{- $cmd := get $.toolCommands $tool | default $tool -}}
+  {{- $found := lookPath $cmd -}}
+  {{- range $root := $roots -}}
+    {{- $matches := false -}}
+    {{- range $path, $absolute := $files -}}
+      {{- if not (or (eq $root $path) (hasPrefix (printf "%s/" $root) $path)) }}{{ continue }}{{ end -}}
+      {{- if eq $state "enabled" -}}
+        {{- $ignored := false -}}
+        {{- range $excluded -}}
+          {{- if or (eq . $path) (hasPrefix (printf "%s/" .) $path) }}{{ $ignored = true }}{{ break }}{{ end -}}
+        {{- end -}}
+        {{- if $ignored }}{{ continue }}{{ end -}}
+      {{- end -}}
+      {{- $matches = true -}}
+      {{- if or (ne $mode "check") (eq $state "disabled") }}{{ break }}{{ end -}}
+      {{- if and (not (stat $absolute)) (or (ne $tool "delta") $found) -}}
+        {{- $issues = append $issues (printf "missing %s" $path) -}}
+        {{- break -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if $matches }}{{ $paths = append $paths $root }}{{ end -}}
+  {{- end -}}
+  {{- if and (not $paths) (ne $state "disabled") }}{{ $state = "skipped" }}{{ end -}}
+  {{- if not $mode -}}
+    {{- printf "%-18s %-11s %s\n" $tool $state (join ", " $paths | default "not applicable on this platform") -}}
+    {{- continue -}}
+  {{- end -}}
+  {{- $detail := get $.toolIntegrations $tool | default "-" -}}
+  {{- if eq $mode "check" -}}
+    {{- $detail = "-" -}}
+    {{- if eq $state "enabled" -}}
+      {{- if not $found }}{{ $issues = append $issues (printf "%s not on PATH" $cmd) }}{{ end -}}
+      {{- $deps := get $.toolDependencies $tool | default list -}}
+      {{- if and (eq $tool "remote-preview") (eq $os "linux") }}{{ $deps = list "uv" "pls" }}{{ end -}}
+      {{- if and (eq $tool "fzf") (ne $os "windows") (not (has "fish" $disabled)) }}{{ $deps = list "fd" "bat" }}{{ end -}}
+      {{- range $deps -}}
+        {{- if and (eq . "fd") (lookPath "fdfind") }}{{ continue }}{{ end -}}
+        {{- if eq . "tree-sitter" -}}
+          {{- $mason := joinPath (env "XDG_DATA_HOME" | default (joinPath $.chezmoi.destDir ".local/share")) "nvim/mason/bin/tree-sitter" -}}
+          {{- if eq $os "windows" }}{{ $mason = joinPath $.chezmoi.destDir "AppData/Local/nvim-data/mason/bin/tree-sitter.exe" }}{{ end -}}
+          {{- if stat $mason }}{{ continue }}{{ end -}}
+        {{- end -}}
+        {{- if not (lookPath .) }}{{ $issues = append $issues (printf "needs %s" .) }}{{ end -}}
+      {{- end -}}
+      {{- if and (eq $tool "ghq") (or (has "fzf" $disabled) (not (lookPath "fzf"))) -}}
+        {{- $issues = append $issues "picker off (fzf)" -}}
+      {{- end -}}
+      {{- $detail = join ", " $issues | default "ok" -}}
     {{- end -}}
   {{- end -}}
-  {{- $state := "enabled" -}}
-  {{- if has $tool $disabled -}}
-    {{- $state = "disabled" -}}
-  {{- else if not $paths -}}
-    {{- $state = "skipped" -}}
-  {{- end -}}
-  {{- $detail := join ", " $paths -}}
-  {{- if not $paths -}}
-    {{- $detail = "not applicable on this platform" -}}
-  {{- end -}}
-  {{- printf "%-18s %-11s %s\n" $tool $state $detail -}}
+  {{- printf "%-18s %-11s %-9s %s\n" $tool $state (ternary "yes" "no" (not (empty $found))) $detail -}}
 {{- end -}}
+{{- if eq $mode "all" }}{{ template "tools-extras" . }}{{ end -}}

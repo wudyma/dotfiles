@@ -21,7 +21,9 @@ set -g fish_pager_color_prefix {{ trimPrefix "#" $p.signal }} --bold
 set -g fish_pager_color_description {{ trimPrefix "#" $p.muted }}
 set -g fish_pager_color_selected_background $fish_color_selection
 
+{{ if not (has "fzf" (get . "disabledTools" | default list)) -}}
 # fzf.fish skips its own layout defaults when FZF_DEFAULT_OPTS is set.
 if not set -q FZF_DEFAULT_OPTS; and not set -q FZF_DEFAULT_OPTS_FILE; and not test -n "$NO_COLOR"
     set -gx FZF_DEFAULT_OPTS '--cycle --layout=reverse --border --height=90% --preview-window=wrap {{ template "fzf" $p }}'
 end
+{{ end -}}

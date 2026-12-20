@@ -38,6 +38,7 @@ class ShellTests(unittest.TestCase):
         self.config = self.root / 'config'
         shutil.copytree(REPO / 'home/dot_config/fish', self.config / 'fish',
                         ignore=shutil.ignore_patterns('fish_variables', 'config-local.fish', '__pycache__'))
+        shutil.copytree(REPO / 'home/dot_config/zsh', self.root / '.config/zsh')
         (self.root / 'zsh').mkdir()
         for src in (REPO / 'home').glob('dot_z*'):
             shutil.copyfile(src, self.root / 'zsh' / src.name.replace('dot_', '.', 1))
@@ -75,7 +76,7 @@ class ShellTests(unittest.TestCase):
     def test_shell_syntax(self):
         for shell, paths in (
             ('fish', list((REPO / 'home/dot_config/fish').rglob('*.fish'))),
-            ('zsh', list((REPO / 'home').glob('dot_z*')) + [REPO / 'home/create_dot_zshrc.local']),
+            ('zsh', list((REPO / 'home').glob('dot_z*')) + list((REPO / 'home/dot_config/zsh').glob('*.zsh')) + [REPO / 'home/create_dot_zshrc.local']),
         ):
             executable = shutil.which(shell)
             if not executable:
@@ -151,33 +152,53 @@ class ShellTests(unittest.TestCase):
             ('zsh', 'source "$ZDOTDIR/.zshrc"'),
         ):
             with self.subTest(shell=shell):
-                result = self.run_shell(shell, startup + "\ncm status\ncm tools\ncmg log", interactive=True)
+                result = self.run_shell(shell, startup + "\ncm status\ncm tools\ncm tools --all\ncm tools --check\ncmg log", interactive=True)
                 self.assertEqual(result.stdout.splitlines(),
-                                 ['status', 'inventory', '-p', str(self.root / 'my dots'), 'log'])
+                                 ['status', 'inventory', 'inventory', 'inventory', '-p', str(self.root / 'my dots'), 'log'])
 
-    def test_zsh_directory_picker_preserves_special_characters(self):
-        # Exercise the widget's directory collection without running a real ZLE.
-        directory = self.root / 'project [draft] with spaces'
-        directory.mkdir()
+    @unittest.skipUnless(shutil.which('chezmoi') and shutil.which('fzf'), 'requires chezmoi and fzf')
+    def test_project_picker(self):
+        dots = self.root / 'custom checkout'
+        project = self.root / 'repos/github.com/team/project [中]'
+        other = self.root / 'repos/github.com/other/project [中]'
+        for path in (dots, project, other):
+            path.mkdir(parents=True)
+        for name in ('starship', 'zoxide'):
+            (self.bin / name).unlink()
+        self.env.update(LANG='C.UTF-8', LC_CTYPE='C.UTF-8', DOTS=str(dots), PROJECT=str(project), OTHER=str(other))
+        self.env.pop('FZF_DEFAULT_OPTS_FILE', None)
+        picker = self.root / '.config/ghq/pick'
+        picker.parent.mkdir(parents=True)
+        picker.write_bytes(subprocess.check_output(
+            [shutil.which('chezmoi'), '--source', str(REPO), 'execute-template'],
+            input=(REPO / 'home/dot_config/ghq/executable_pick.tmpl').read_bytes(), env=self.env))
+        picker.chmod(0o755)
         for name, body in {
-            'ghq': 'printf "%s\\n" "$PICK_DIRECTORY"',
-            'fzf': 'while IFS= read -r line; do\n'
-                   '  if [ "$line" = "$PICK_DIRECTORY" ]; then printf "%s\\n" "$line"; fi\n'
-                   'done',
+            'chezmoi': 'echo "$DOTS"',
+            'ghq': 'case "$1" in root) echo "$HOME/repos";; '
+                   'list) printf "%s\\n" "$DOTS" "$PROJECT" "$PROJECT" "$OTHER";; esac',
         }.items():
             stub = self.bin / name
             stub.write_text('#!/bin/sh\n' + body + '\n')
             stub.chmod(0o755)
-        for name in ('starship', 'zoxide'):
-            (self.bin / name).unlink()
-        self.env['PICK_DIRECTORY'] = str(directory)
-        result = self.run_shell('zsh', '''
-            source "$ZDOTDIR/.zshrc"
-            function zle() { :; }
-            fzf_change_directory
-            printf '%s' "$PWD"
-        ''', interactive=True)
-        self.assertEqual(result.stdout, str(directory))
+        (self.bin / 'fzf').symlink_to(shutil.which('fzf'))
+        for query, expected in [('dotfiles', [dots]), ('project', [project, other]),
+                                ('team', [project]), ('github.com/', [])]:
+            result = subprocess.run([str(picker)], capture_output=True, text=True,
+                                    env=dict(self.env, FZF_DEFAULT_OPTS='--filter=' + query))
+            self.assertEqual(result.stdout.splitlines(), list(map(str, expected)), result.stderr)
+            self.assertEqual(result.returncode, 0 if expected else 1, result.stderr)
+
+        for shell, startup in (
+            ('fish', 'source "$XDG_CONFIG_HOME/fish/config.fish"; function commandline; end; '
+                     'source "$XDG_CONFIG_HOME/fish/functions/fzf_change_directory.fish"'),
+            ('zsh', 'source "$ZDOTDIR/.zshrc"; function zle() { :; }'),
+        ):
+            for query, expected in [('team', project), ('dotfiles', dots), ('not-found', self.root)]:
+                with self.subTest(shell=shell, query=query):
+                    self.env['FZF_DEFAULT_OPTS'] = '--filter=' + query
+                    result = self.run_shell(shell, startup + '\ncd "$HOME"; fzf_change_directory; pwd', interactive=True)
+                    self.assertEqual(result.stdout.strip(), str(expected), result.stderr)
 
     def test_fish_fresh_clone_has_complete_fzf_bindings(self):
         # Init tools are unavailable; only fzf's presence is needed to load bindings.

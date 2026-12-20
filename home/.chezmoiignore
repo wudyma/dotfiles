@@ -2,6 +2,8 @@
 .zshrc.local
 {{ end }}
 {{ range $tool := get . "disabledTools" | default list }}
+{{/* Accept legacy opt-outs for the retired editor. */}}
+{{ if eq $tool "zed" }}{{ continue }}{{ end }}
 {{ if not (hasKey $.toolPaths $tool) }}{{ fail (printf "Unknown disabledTools entry %q. See home/.chezmoidata.toml" $tool) }}{{ end }}
 {{ range index $.toolPaths $tool }}
 {{ . }}
@@ -14,13 +16,15 @@
 .zprofile
 .zshrc*
 .config/fish
+.config/ghq/pick
 .config/bat
 .config/eza
 .config/lazygit
 .config/yazi
-.config/zed
+.config/zsh
 {{ else }}
 AppData
+.config/ghq/pick.ps1
 .config/starship/pulse-session.toml
 Documents
 {{ end }}
@@ -41,9 +45,6 @@ Library
 .config/nvim/*lock.json
 .config/nvim/lazyvim.json
 .config/nvim/lua/wudyma/plugins/local.lua
-.config/zed/.tmp*
-.config/zed/embeddings
-.config/zed/prompts
 .config/yazi/flavors
 
 {{ if eq .chezmoi.os "windows" }}

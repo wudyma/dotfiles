@@ -26,7 +26,6 @@
     "OpenJS.NodeJS",
     "OpenAI.Codex",
     "Anthropic.ClaudeCode",
-    "ZedIndustries.Zed",
     "Microsoft.VisualStudioCode"
   ],
   "utilities": [

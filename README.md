@@ -95,7 +95,8 @@ separate Linux checkout and chezmoi installation.
 | Key | PowerShell action |
 | --- | --- |
 | `Ctrl+R`, `Ctrl+T` | Search history and files with PSFzf |
-| `Ctrl+F` or `Ctrl+]`, `Alt+C` | Jump to a ghq project or a directory under the current path |
+| `Ctrl+F` or `Ctrl+]` | Pick a ghq project or the dotfiles checkout |
+| `Alt+C` | Jump to a directory under the current path |
 | `Ctrl+A`, `Ctrl+E`, `→` | Start, end, or move forward and accept the inline suggestion at line end |
 | `Ctrl+D`, `Ctrl+L` | Delete a character or clear the screen |
 
@@ -154,19 +155,35 @@ exact names for `disabledTools`. From any other shell, run
 - `disabled` means the local configuration opts out of that tool.
 - `skipped` means a platform or dependency rule excludes it.
 
-Use `cm status` to check pending changes. The inventory tracks configuration
-groups, not installed binaries. Delta settings belong to `git`. Fish plugins
-belong to `fish`. For tools the installers provide separately, see the
-[Homebrew formulae](install/packages/formulae.txt), [macOS casks](install/packages/macos-casks.txt),
-[Unix extras](install/install.sh) and [Windows packages](install/packages/winget.json).
+| Command | What it shows |
+|---|---|
+| `cm tools` | Configuration switches and the paths they manage |
+| `cm tools --all` | Configuration groups, platform packages, shell plugins, Neovim plugins and Mason tools |
+| `cm tools --check` | Command availability, missing deployed files and selected dependencies for enabled groups |
+
+The inventory is read-only. `ON PATH` reports command discovery in the current
+shell environment. A GUI application may be installed without its CLI on PATH.
+The checks use file presence and recognize Tree-sitter installed by Mason.
+Use `cm status` and `cm diff` for content changes. Packages and plugins listed
+under their owners have no independent `disabledTools` entry.
+
+- `fzf` controls shell bindings, colors, the Fish plugin and the ghq picker.
+  Disabling it keeps the ghq root and repositories. `zoxide` controls navigation
+  hooks independently and leaves the history database alone.
+- `delta` controls the Git include file, Lazygit renderer and the default delta
+  pager in `cm diff`. Direct `chezmoi diff` still uses your local `[diff]` settings.
+- `remote-preview` controls `preview`, the Linux skill, `pls` and PDF.js.
+  `ropen` controls client handoff independently. Yazi and Neovim keep the
+  shortcuts for whichever helpers remain available. PDF.js withdrawal verifies
+  the cached archive offline and keeps files when verification is unavailable.
 
 Use `chezmoi edit-config` to set `disabledTools` under `[data]` in the local
-`chezmoi.toml`. For example, to use Fish and skip Zsh and Zed on this machine,
+`chezmoi.toml`. For example, to use Fish and skip Zsh on this machine,
 add the following settings.
 
 ```toml
 [data]
-disabledTools = ["zsh", "zed"]
+disabledTools = ["zsh"]
 ```
 
 Run `chezmoi ignored` to check the excluded paths. Preview the withdrawal with
@@ -189,7 +206,9 @@ the platform defaults. See [the tool list](home/.chezmoidata.toml) for names and
 
 This controls configuration deployment. When chezmoi is available, the full
 Unix installer also skips disabled shells and their setup, including Oh My
-Zsh for a disabled Zsh. Other packages are installed independently.
+Zsh for a disabled Zsh. Other packages are installed independently. Reopen your shell after applying.
+The [Homebrew formulae](install/packages/formulae.txt), [Unix extras](install/install.sh)
+and [Windows packages](install/packages/winget.json) describe the installer defaults.
 
 ## Layout
 
@@ -200,7 +219,7 @@ tests, and documentation outside the deployed tree as the repository grows.
 
 | Path | Contents |
 |---|---|
-| `home/dot_config/` | Fish, Neovim, Starship, Zed, Yazi, bat and eza |
+| `home/dot_config/` | Fish, Neovim, Starship, Yazi, bat and eza |
 | `home/dot_z*`, `home/create_dot_zshrc.local` | Zsh startup files and the initial local override |
 | `home/dot_gitconfig`, `home/private_dot_claude/` | Git configuration and Claude settings |
 | `home/AppData/`, `home/Documents/` | Windows app paths and PowerShell profile |
@@ -234,14 +253,14 @@ when that file exists and `KUBECONFIG` is unset.
   unknown commands are bold red, and existing paths are underlined. At the end of the line,
   press Right to accept an autosuggestion or Alt-Right to accept one word.
 - In Fish, `Ctrl-R` searches history, `Ctrl-T` or `Ctrl-O` searches files and
-  directories, `Ctrl-F` opens the directory picker, and `Ctrl-L` clears the screen.
+  directories, `Ctrl-F` opens the project picker, and `Ctrl-L` clears the screen.
 - In Fish, `Alt-C` picks a directory below the current one.
 - Fish runs independently of Zsh and Oh My Zsh. Native [Git shortcuts](home/dot_config/fish/git-shortcuts.fish)
   such as `gst`, `ga`, and `gd` inherit Git completions. Use `grt` to return to the
   repository root, `mkcd` to enter a new directory, and `d` to list recent directories.
   Fish also provides `x` for archives, `copypath`, `copyfile`, and web searches
   such as `ddg` and `google`. Clipboard commands use Fish's clipboard support.
-- Zsh: fzf provides `Ctrl-R`, `Ctrl-T`, and `Alt-C`; `Ctrl-F` is the custom directory jump.
+- Zsh uses fzf for `Ctrl-R`, `Ctrl-T` and `Alt-C` and shares the Fish project picker.
 - Zoxide supplies directory navigation; Starship supplies the prompt.
 - Bass is available in interactive Fish to import Bash environment changes.
 
@@ -249,6 +268,21 @@ Fish's fzf file preview is limited to 500 lines and uses the plugin's supported
 `fzf_preview_file_cmd`/`fzf_preview_dir_cmd` settings. Zsh loads syntax
 highlighting after fzf, zoxide, and Starship have installed their widgets.
 Long listings show icons only when writing to a terminal.
+
+### Project navigation
+
+In Fish, Zsh and PowerShell, press `Ctrl+F` to search the repositories listed
+by `ghq list -p`. Type a project name or owner, then press Enter to change
+directory or Esc to cancel. Search for `dotfiles` to open the current chezmoi
+checkout, even when it lives outside the ghq root. The picker hides absolute
+paths and includes the host for non-GitHub repositories. Use `Alt+C` for
+nearby directories and `z` for frequently visited paths.
+
+The shared Git config includes [the ghq root](home/dot_config/ghq/gitconfig).
+Both installers create `~/repos` during configuration, including links-only
+installs. Check the effective roots with `ghq root --all`. Add `ghq` to
+`disabledTools` and apply to withdraw the root setting and picker. Open a new
+shell to refresh the bindings. The repositories in `~/repos` stay in place.
 
 ## Live previews in Rex
 
@@ -365,17 +399,16 @@ each machine. The installer does not supply credentials.
   See the [中文 Neovim 配置说明](home/dot_config/nvim/README.md) for keymaps, themes, language tools, and configuration files.
   Use Neovim 0.12+ and Git. The picker uses ripgrep and fd, and parser installation
   uses the tree-sitter CLI and a C compiler.
-- **Zed, Yazi, bat, eza:** personal fonts, themes, and application settings
+- **Yazi, bat, eza:** personal fonts, themes, and application settings
   live in their config directories. chezmoi renders the theme files locally.
   Yazi uses the current `[mgr]` table and `%s` opener arguments (Yazi 26+),
   preserving default file-opening rules and supporting Neovim on Unix and Windows.
-  Zed uses the ty/Ruff Python toolchain and organizes imports before Ruff formatting.
 - **Fonts:** Maple Mono NF CN, with a JetBrains Mono fallback on Unix.
 
 ### Pulse colors
 
 Rex uses its built-in **Merino Dark** palette. Windows Terminal and the
-terminals in Neovim and Zed share the same [16 ANSI colors](home/.chezmoitemplates/merino.json).
+terminal in Neovim share the same [16 ANSI colors](home/.chezmoitemplates/merino.json).
 Keep truecolor enabled so the editor, prompt and diff views can use Pulse.
 Edit `[palettes.pulse]` in [starship.toml](home/dot_config/starship.toml) and run
 `chezmoi apply`. Templates read the colors even on machines with Starship
@@ -386,7 +419,7 @@ The fzf defaults respect local `FZF_DEFAULT_OPTS`, `FZF_DEFAULT_OPTS_FILE` and
 | Client | Activation |
 | --- | --- |
 | Rex | Choose Merino Dark in Themes and Maple Mono NF CN in Typography. Leave “Force theme palette for text” off where available. |
-| Windows Terminal, Zed | Reopen after applying. The Windows Terminal fallback retains its old schemes. |
+| Windows Terminal | Reopen after applying. The Windows Terminal fallback retains its old schemes. |
 | Codex | Run `/theme` and choose Pulse for fenced code and diffs. |
 | Claude Code | Run `/theme` and choose Pulse for the interface and diffs. |
 

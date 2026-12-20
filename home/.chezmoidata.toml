@@ -1,12 +1,22 @@
 # Destination paths for per-machine opt-outs in chezmoi.toml.
 [toolPaths]
-zsh = [".zprofile", ".zshrc", ".zshrc.linux", ".zshrc.macos"]
+zsh = [".zprofile", ".zshrc", ".zshrc.linux", ".zshrc.macos", ".config/zsh"]
 fish = [".config/fish"]
 starship = [".config/starship", ".config/starship.toml"]
-git = [".gitconfig", ".gitconfig.delta"]
+git = [".gitconfig"]
+delta = [".gitconfig.delta"]
+fzf = [
+    ".config/fish/fzf.fish", ".config/fish/vendor/fzf",
+    ".config/fish/functions/fzf_cd_directory.fish", ".config/fish/functions/fzf_change_directory.fish",
+    ".config/zsh/fzf.zsh", "Documents/PowerShell/Fzf.ps1",
+    ".config/ghq/pick", ".config/ghq/pick.ps1",
+]
+zoxide = [".config/fish/zoxide.fish", ".config/zsh/zoxide.zsh", "Documents/PowerShell/Zoxide.ps1"]
+remote-preview = [".local/bin/preview", ".local/bin/pls", ".agents/skills/remote-preview", ".local/share/remote-preview/pdfjs"]
+ropen = [".local/bin/ropen"]
+ghq = [".config/ghq"]
 lazygit = [".config/lazygit", "Library/Application Support/lazygit", "AppData/Local/lazygit"]
 nvim = [".config/nvim", "AppData/Local/nvim"]
-zed = [".config/zed", "AppData/Roaming/Zed"]
 bat = [".config/bat", "AppData/Roaming/bat"]
 eza = [".config/eza", "AppData/Roaming/eza"]
 yazi = [".config/yazi", "AppData/Roaming/yazi"]
@@ -15,3 +25,37 @@ powershell = ["Documents/PowerShell"]
 windows-terminal = ["AppData/Local/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe"]
 codex = [".codex"]
 rex = [".config/rex"]
+
+# Only toolPaths can be disabled. Commands are looked up without running them.
+[toolCommands]
+powershell = "pwsh"
+windows-terminal = "wt"
+remote-preview = "preview"
+
+[toolDependencies]
+delta = ["git"]
+ghq = ["git"]
+lazygit = ["git"]
+nvim = ["git", "rg", "fd", "tree-sitter"]
+yazi = ["nvim"]
+
+[toolIntegrations]
+delta = "git, lazygit, cm diff"
+fzf = "shell key bindings, ghq picker"
+ghq = "git, shell project picker"
+remote-preview = "preview, pls, nvim, yazi"
+ropen = "rex, nvim, yazi"
+zoxide = "shell navigation"
+
+# Additional packages without independent configuration switches.
+[toolExtras]
+common = ["chezmoi", "gh", "fd", "ripgrep", "jq", "dust", "bottom", "xh", "uv", "bun", "node", "gcc", "tree-sitter-cli"]
+unix = ["duf", "selene", "oxlint", "oxfmt"]
+linux = ["pandoc"]
+windows = ["vscode"]
+
+[extraCommands]
+ripgrep = "rg"
+bottom = "btm"
+tree-sitter-cli = "tree-sitter"
+vscode = "code"

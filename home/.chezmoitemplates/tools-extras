@@ -1,0 +1,27 @@
+{{- $packages := .toolExtras.common -}}
+{{- if ne .chezmoi.os "windows" }}{{ $packages = concat $packages .toolExtras.unix }}{{ end -}}
+{{- $packages = concat $packages (get .toolExtras .chezmoi.os | default list) -}}
+{{- printf "\n%-18s %-11s %-9s %s\n" "PACKAGE" "CONFIG" "ON PATH" "COMMAND" -}}
+{{- range $pkg := sortAlpha $packages -}}
+  {{- $cmd := get $.extraCommands $pkg | default $pkg -}}
+  {{- printf "%-18s %-11s %-9s %s\n" $pkg "-" (ternary "yes" "no" (not (empty (lookPath $cmd)))) $cmd -}}
+{{- end -}}
+{{- printf "\n%-18s %s\n" "OWNER" "PLUGINS / COMPONENTS" -}}
+{{- printf "%-18s %s\n" "terminal" "Maple Mono NF CN" -}}
+{{- printf "%-18s %s\n" "git" "Git LFS filter" -}}
+{{- if eq .chezmoi.os "windows" -}}
+  {{- printf "%-18s %s\n" "powershell" "PSReadLine, PSFzf" -}}
+{{- else -}}
+  {{- printf "%-18s %s\n" "fish" "bass, fzf.fish" -}}
+  {{- printf "%-18s %s\n" "zsh" "Oh My Zsh, zsh-autosuggestions, zsh-syntax-highlighting" -}}
+{{- end -}}
+{{- if eq .chezmoi.os "linux" }}{{ printf "%-18s %s\n" "remote-preview" "Python 3.11+, PDF.js, pandoc" }}{{ end -}}
+{{- /* Follow the actual vim.pack and Mason declarations. */ -}}
+{{- $plugins := include "dot_config/nvim/lua/wudyma/plugins/init.lua" -}}
+{{- range regexFindAll `gh\("[^"]+"\)` $plugins -1 -}}
+  {{- printf "%-18s %s\n" "nvim" (trimSuffix "\")" (trimPrefix "gh(\"" .)) -}}
+{{- end -}}
+{{- $mason := include "dot_config/nvim/lua/wudyma/plugins/lsp.lua" | regexFind `(?s)ensure_installed = .*?auto_update` -}}
+{{- range regexFindAll `(?m)^\s*"[a-z0-9-]+",` $mason -1 -}}
+  {{- printf "%-18s %s\n" "nvim / mason" (trimAll "\"," (trim .)) -}}
+{{- end -}}

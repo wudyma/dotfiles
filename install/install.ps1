@@ -197,6 +197,19 @@ if (Test-Path -LiteralPath $dotfilesProfile) { . $dotfilesProfile }
     New-Item -ItemType File -Path $Destination -Value $loader | Out-Null
 }
 
+function Initialize-Ghq {
+    if (!(Test-Path -LiteralPath (Join-Path $env:USERPROFILE '.config/ghq/gitconfig') -PathType Leaf)) { return }
+    New-Item -ItemType Directory -Path (Join-Path $env:USERPROFILE 'repos') -Force | Out-Null
+    if (!(Get-Command ghq -CommandType Application -ErrorAction SilentlyContinue)) {
+        $message = 'ghq not found on PATH. Check winget list --id x-motemen.ghq --exact.'
+        if ($LinksOnly) { Write-Warning $message } else { Register-Failure $message }
+        return
+    }
+    $root = ghq root
+    if ($LASTEXITCODE -ne 0 -or !$root) { Register-Failure 'Could not resolve ghq root.'; return }
+    Write-Host "ghq root: $root"
+}
+
 function Install-Dotfiles {
     if ($DryRun) {
         Write-Host '[dry-run] check the WinGet Codex CLI and repair its user PATH if needed'
@@ -215,6 +228,7 @@ function Install-Dotfiles {
     Initialize-ChezmoiConfig
     chezmoi --source $DotfilesDir --less-interactive apply
     if ($LASTEXITCODE -ne 0) { throw 'chezmoi apply failed' }
+    Initialize-Ghq
     Connect-PowerShellProfile $PROFILE.CurrentUserCurrentHost
 }
 
@@ -224,7 +238,6 @@ function Write-PostInstall {
         throw 'Dotfiles installation incomplete'
     }
     if ($DryRun) { Write-Host 'Preview complete. No changes made.'; return }
-    if (!$LinksOnly) { New-Item -ItemType Directory -Path (Join-Path $env:USERPROFILE 'repos') -Force | Out-Null }
     Write-Host 'Open a new PowerShell 7 session in Rex or Windows Terminal.'
 }
 
