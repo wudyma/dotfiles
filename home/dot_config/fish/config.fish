@@ -32,19 +32,7 @@ set -gx EDITOR nvim
 
 # Use Fish's native highlighting and history suggestions.
 if status is-interactive
-    set -g fish_color_command green
-    set -g fish_color_error red --bold
-    set -g fish_color_keyword yellow
-    set -g fish_color_quote yellow
-    set -g fish_color_redirection yellow
-    set -g fish_color_param normal
-    set -g fish_color_option normal
-    set -g fish_color_end normal
-    set -g fish_color_operator blue
-    set -g fish_color_escape cyan
-    set -g fish_color_comment black --bold
-    set -g fish_color_valid_path --underline
-    set -g fish_color_autosuggestion brblack
+    test -f "$config_dir/colors.fish"; and source "$config_dir/colors.fish"
 end
 
 # Local settings have the final say over shared environment defaults.

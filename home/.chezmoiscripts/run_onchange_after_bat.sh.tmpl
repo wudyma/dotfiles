@@ -1,0 +1,6 @@
+{{- if and (ne .chezmoi.os "windows") (lookPath "bat") (not (has "bat" (get . "disabledTools" | default list))) -}}
+#!/bin/sh
+# Pulse {{ includeTemplate ".chezmoitemplates/Pulse.tmTheme" . | sha256sum }}
+set -eu
+bat cache --build
+{{ end -}}

@@ -1,0 +1,103 @@
+{{- $p := (include "dot_config/starship.toml" | fromToml).palettes.pulse -}}
+colourful: true
+
+filekinds:
+  normal: { foreground: "{{ $p.text }}" }
+  directory: { foreground: "{{ $p.path }}" }
+  symlink: { foreground: "{{ $p.blue }}" }
+  pipe: { foreground: "{{ $p.muted }}" }
+  block_device: { foreground: "{{ $p.muted }}" }
+  char_device: { foreground: "{{ $p.muted }}" }
+  socket: { foreground: "{{ $p.muted }}" }
+  special: { foreground: "{{ $p.branch }}" }
+  executable: { foreground: "{{ $p.added }}" }
+  mount_point: { foreground: "{{ $p.blue }}" }
+
+perms:
+  user_read: { foreground: "{{ $p.muted }}" }
+  user_write: { foreground: "{{ $p.warm }}" }
+  user_execute_file: { foreground: "{{ $p.added }}" }
+  user_execute_other: { foreground: "{{ $p.added }}" }
+  group_read: { foreground: "{{ $p.muted }}" }
+  group_write: { foreground: "{{ $p.warm }}" }
+  group_execute: { foreground: "{{ $p.added }}" }
+  other_read: { foreground: "{{ $p.muted }}" }
+  other_write: { foreground: "{{ $p.warm }}" }
+  other_execute: { foreground: "{{ $p.added }}" }
+  special_user_file: { foreground: "{{ $p.muted }}" }
+  special_other: { foreground: "{{ $p.muted }}" }
+  attribute: { foreground: "{{ $p.muted }}" }
+
+size:
+  major: { foreground: "{{ $p.muted }}" }
+  minor: { foreground: "{{ $p.muted }}" }
+  number_byte: { foreground: "{{ $p.muted }}" }
+  number_kilo: { foreground: "{{ $p.muted }}" }
+  number_mega: { foreground: "{{ $p.muted }}" }
+  number_giga: { foreground: "{{ $p.muted }}" }
+  number_huge: { foreground: "{{ $p.muted }}" }
+  unit_byte: { foreground: "{{ $p.muted }}" }
+  unit_kilo: { foreground: "{{ $p.muted }}" }
+  unit_mega: { foreground: "{{ $p.muted }}" }
+  unit_giga: { foreground: "{{ $p.muted }}" }
+  unit_huge: { foreground: "{{ $p.muted }}" }
+
+users:
+  user_you: { foreground: "{{ $p.muted }}" }
+  user_root: { foreground: "{{ $p.alert }}" }
+  user_other: { foreground: "{{ $p.muted }}" }
+  group_yours: { foreground: "{{ $p.muted }}" }
+  group_other: { foreground: "{{ $p.muted }}" }
+  group_root: { foreground: "{{ $p.alert }}" }
+
+links:
+  normal: { foreground: "{{ $p.text }}" }
+  multi_link_file: { foreground: "{{ $p.muted }}" }
+
+git:
+  new: { foreground: "{{ $p.added }}" }
+  modified: { foreground: "{{ $p.warm }}" }
+  deleted: { foreground: "{{ $p.alert }}" }
+  renamed: { foreground: "{{ $p.branch }}" }
+  typechange: { foreground: "{{ $p.warm }}" }
+  ignored: { foreground: "{{ $p.muted }}" }
+  conflicted: { foreground: "{{ $p.alert }}" }
+
+git_repo:
+  branch_main: { foreground: "{{ $p.branch }}" }
+  branch_other: { foreground: "{{ $p.branch }}" }
+  git_clean: { foreground: "{{ $p.added }}" }
+  git_dirty: { foreground: "{{ $p.warm }}" }
+
+security_context:
+  colon: { foreground: "{{ $p.muted }}" }
+  user: { foreground: "{{ $p.muted }}" }
+  role: { foreground: "{{ $p.muted }}" }
+  typ: { foreground: "{{ $p.muted }}" }
+  range: { foreground: "{{ $p.muted }}" }
+
+file_type:
+  image: { foreground: "{{ $p.branch }}" }
+  video: { foreground: "{{ $p.branch }}" }
+  music: { foreground: "{{ $p.branch }}" }
+  lossless: { foreground: "{{ $p.branch }}" }
+  crypto: { foreground: "{{ $p.muted }}" }
+  document: { foreground: "{{ $p.muted }}" }
+  compressed: { foreground: "{{ $p.warm }}" }
+  temp: { foreground: "{{ $p.comment }}" }
+  compiled: { foreground: "{{ $p.muted }}" }
+  build: { foreground: "{{ $p.muted }}" }
+  source: { foreground: "{{ $p.text }}" }
+
+punctuation: { foreground: "{{ $p.muted }}" }
+date: { foreground: "{{ $p.muted }}" }
+inode: { foreground: "{{ $p.muted }}" }
+blocks: { foreground: "{{ $p.muted }}" }
+header: { foreground: "{{ $p.path }}" }
+octal: { foreground: "{{ $p.muted }}" }
+flags: { foreground: "{{ $p.muted }}" }
+
+symlink_path: { foreground: "{{ $p.path }}" }
+control_char: { foreground: "{{ $p.muted }}" }
+broken_symlink: { foreground: "{{ $p.alert }}" }
+broken_path_overlay: { foreground: "{{ $p.alert }}" }

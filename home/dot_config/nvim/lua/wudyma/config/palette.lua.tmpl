@@ -1,0 +1,12 @@
+{{- $p := (include "dot_config/starship.toml" | fromToml).palettes.pulse -}}
+-- Generated from Pulse and the Merino Dark ANSI palette at apply time.
+return {
+{{- range $name, $color := $p }}
+	{{ $name }} = "{{ $color }}",
+{{- end }}
+	ansi = {
+	{{- range include ".chezmoitemplates/merino.json" | fromJson }}
+		"{{ . }}",
+	{{- end }}
+	},
+}

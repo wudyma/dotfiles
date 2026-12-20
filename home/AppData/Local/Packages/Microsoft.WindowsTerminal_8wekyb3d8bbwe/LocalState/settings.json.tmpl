@@ -1,3 +1,5 @@
+{{- $p := (include "dot_config/starship.toml" | fromToml).palettes.pulse -}}
+{{- $ansi := include ".chezmoitemplates/merino.json" | fromJson -}}
 {
     "$help": "https://aka.ms/terminal-documentation",
     "$schema": "https://aka.ms/terminal-profiles-schema",
@@ -5,7 +7,7 @@
     "copyFormatting": "none",
     "copyOnSelect": false,
     "defaultProfile": "{574e775e-4f2a-5b96-ac1e-a2962a402336}",
-    "keybindings": 
+    "keybindings":
     [
         { "id": "unbound", "keys": "ctrl+c" },
         { "id": "unbound", "keys": "ctrl+v" },
@@ -26,18 +28,18 @@
             "keys": "alt+shift+d"
         }
     ],
-    "newTabMenu": 
+    "newTabMenu":
     [
         {
             "type": "remainingProfiles"
         }
     ],
-    "profiles": 
+    "profiles":
     {
-        "defaults": 
+        "defaults":
         {
-            "colorScheme": "Github Dark Default",
-            "font": 
+            "colorScheme": "Pulse",
+            "font":
             {
                 "face": "Maple Mono NF CN",
                 "size": 14
@@ -46,7 +48,7 @@
             "opacity": 92,
             "useAcrylic": true
         },
-        "list": 
+        "list":
         [
             {
                 "commandline": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
@@ -74,8 +76,17 @@
             }
         ]
     },
-    "schemes": 
-    [
+    "schemes": [
+        {
+            "name": "Pulse",
+            "background": "{{ $p.surface }}",
+            "foreground": "{{ $p.text }}",
+            "cursorColor": "{{ $p.signal }}",
+            "selectionBackground": "{{ $p.selection }}"
+            {{- range $i, $name := list "black" "red" "green" "yellow" "blue" "purple" "cyan" "white" "brightBlack" "brightRed" "brightGreen" "brightYellow" "brightBlue" "brightPurple" "brightCyan" "brightWhite" }},
+            "{{ $name }}": "{{ index $ansi $i }}"
+            {{- end }}
+        },
         {
             "background": "#0D1117",
             "black": "#484F58",

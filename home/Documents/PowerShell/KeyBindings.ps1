@@ -6,19 +6,10 @@ function Select-DotfilesProject {
 }
 
 if (!(Get-Command Set-PSReadLineOption -ErrorAction SilentlyContinue)) { return }
-Set-PSReadLineOption -EditMode Emacs -BellStyle None -Colors @{
-    Command = '#95D9B4'
-    Parameter = '#B6DCFA'
-    String = '#F2C681'
-    Operator = '#60E1EE'
-    Comment = '#899EB4'
-    Error = '#FF889B'
-}
+Set-PSReadLineOption -EditMode Emacs -BellStyle None
 if ((Get-Command Set-PSReadLineOption).Parameters.ContainsKey('PredictionViewStyle') -and
     $Host.UI.SupportsVirtualTerminal -and ![Console]::IsOutputRedirected) {
-    Set-PSReadLineOption -PredictionSource History -PredictionViewStyle InlineView -Colors @{
-        InlinePrediction = '#71849B'
-    }
+    Set-PSReadLineOption -PredictionSource History -PredictionViewStyle InlineView
 }
 Set-PSReadLineKeyHandler -Chord Ctrl+a -Function BeginningOfLine
 Set-PSReadLineKeyHandler -Chord Ctrl+e -Function EndOfLine

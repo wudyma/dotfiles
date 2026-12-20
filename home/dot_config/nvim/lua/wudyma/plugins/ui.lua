@@ -1,4 +1,7 @@
 local icons = Wudyma.icons
+local pulse = require("wudyma.config.pulse")
+local palette = require("wudyma.config.palette")
+local tabs = require("wudyma.utils.tabline")
 local lualine_utils = require("wudyma.utils.lualine")
 local lazygit_utils = require("wudyma.utils.lazygit")
 
@@ -14,8 +17,9 @@ require("github-theme").setup({
 })
 
 vim.api.nvim_create_autocmd("ColorScheme", {
-	group = vim.api.nvim_create_augroup("WudymaTabline", { clear = true }),
-	callback = require("wudyma.utils.tabline").setup,
+	group = vim.api.nvim_create_augroup("WudymaPulse", { clear = true }),
+	pattern = "github_dark_default",
+	callback = pulse.apply,
 })
 vim.cmd.colorscheme("github_dark_default")
 
@@ -23,6 +27,7 @@ require("mini.icons").setup()
 require("mini.icons").mock_nvim_web_devicons()
 
 -- Custom tabline setup
+vim.o.showmode = false -- Lualine already displays the mode.
 vim.o.showtabline = 1
 vim.o.tabline = "%!v:lua.require('wudyma.utils.tabline').render()"
 
@@ -53,7 +58,14 @@ require("snacks").setup({
 			} or nil,
 		},
 		theme = {
-			activeBorderColor = { fg = "WarningMsg", bold = true },
+			[241] = { fg = "PulseMuted" },
+			activeBorderColor = { fg = "PulseActiveBorder", bold = false },
+			optionsTextColor = { fg = "Directory" },
+			searchingActiveBorderColor = { fg = "PulseFocus", bold = true },
+			unstagedChangesColor = { fg = "DiagnosticWarn" },
+			cherryPickedCommitFgColor = { fg = "PulseCherryPick" },
+			-- Override Snacks' default fg key so it emits a single color for the background.
+			cherryPickedCommitBgColor = { fg = "PulseChip" },
 		},
 	},
 })
@@ -64,21 +76,15 @@ require("tiny-cmdline").setup({
 	},
 })
 
+local layout = lualine_utils.layout()
+local root_dir = lualine_utils.root_dir()
+root_dir.fmt = layout.root
+
 require("lualine").setup({
 	options = {
-		theme = function()
-			if vim.g.colors_name ~= "github_dark_default" then
-				return "auto"
-			end
-			local theme = vim.deepcopy(require("lualine.themes.github_dark_default"))
-			for _, mode in pairs(theme) do
-				mode.c.bg = "NONE"
-				mode.c.fg = "#8b949e"
-			end
-			return theme
-		end,
-		section_separators = { left = "", right = "" },
-		component_separators = { left = "│", right = "│" },
+		theme = pulse.statusline,
+		section_separators = "",
+		component_separators = "",
 		globalstatus = true,
 		disabled_filetypes = { statusline = { "dashboard", "alpha", "ministarter", "snacks_dashboard" } },
 		refresh = {
@@ -87,6 +93,8 @@ require("lualine").setup({
 				"BufEnter",
 				"BufWritePost",
 				"SessionLoadPost",
+				"TabEnter",
+				"TabClosed",
 				"FileChangedShellPost",
 				"VimResized",
 				"Filetype",
@@ -100,21 +108,35 @@ require("lualine").setup({
 		},
 	},
 	sections = {
-		lualine_a = { "mode" },
-		lualine_b = { "branch" },
+		lualine_a = {
+			{ "mode", fmt = layout.mode },
+		},
+		lualine_b = {
+			{
+				"branch",
+				icon = "",
+				padding = 0,
+				separator = { left = "", right = "" },
+				cond = function()
+					return vim.o.columns >= 72
+				end,
+				fmt = layout.branch,
+			},
+		},
 
 		lualine_c = {
-			lualine_utils.root_dir(),
-			{ "filetype", icon_only = true, separator = "", padding = { left = 1, right = 0 } },
+			root_dir,
 			{
 				lualine_utils.pretty_path({
 					length = 3,
+					width = layout.path_width,
+					file_icon = true,
 					relative = "cwd",
-					modified_hl = "MatchParen",
-					directory_hl = "",
-					filename_hl = "Bold",
-					modified_sign = "",
-					readonly_icon = " 󰌾 ",
+					modified_hl = "PulseModified",
+					directory_hl = "PulseMuted",
+					filename_hl = "PulsePath",
+					modified_sign = " ●",
+					readonly_icon = " 󰌾",
 				}),
 			},
 		},
@@ -122,6 +144,13 @@ require("lualine").setup({
 			lualine_utils.macro_recording(),
 			{
 				"diagnostics",
+				sources = { layout.diagnostics },
+				diagnostics_color = {
+					error = "DiagnosticError",
+					warn = "DiagnosticWarn",
+					info = "DiagnosticInfo",
+					hint = "DiagnosticHint",
+				},
 				symbols = {
 					error = icons.diagnostics.Error,
 					warn = icons.diagnostics.Warn,
@@ -131,28 +160,20 @@ require("lualine").setup({
 			},
 			{
 				"diff",
+				diff_color = { added = "GitSignsAdd", modified = "GitSignsChange", removed = "GitSignsDelete" },
+				source = layout.diff,
 				symbols = {
 					added = icons.git.added,
 					modified = icons.git.modified,
 					removed = icons.git.removed,
 				},
-				source = function()
-					local gitsigns = vim.b.gitsigns_status_dict
-					if gitsigns then
-						return {
-							added = gitsigns.added,
-							modified = gitsigns.changed,
-							removed = gitsigns.removed,
-						}
-					end
-				end,
 			},
 		},
 		lualine_y = {
-			{ "progress", separator = " ", padding = { left = 1, right = 1 } },
+			{ "progress", cond = layout.progress },
 		},
 		lualine_z = {
-			{ "location", padding = { left = 1, right = 1 } },
+			{ "location", fmt = vim.trim },
 		},
 	},
 })
@@ -164,19 +185,29 @@ require("incline").setup({
 	},
 	hide = {
 		cursorline = "smart",
+		focused_win = true,
+		only_win = true,
 	},
 	render = function(props)
 		local filename = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(props.buf), ":t")
-		if vim.bo[props.buf].modified then
-			filename = "[+] " .. filename
+		if filename == "" then
+			return
 		end
-
 		local icon, hl = MiniIcons.get("file", filename)
-		return { { icon, group = hl }, { " " }, { filename } }
+		filename = tabs.filename(filename, math.max(6, vim.api.nvim_win_get_width(props.win) - 8))
+		return {
+			{ icon, group = hl },
+			{ " " .. filename, group = "PulseMuted" },
+			{ vim.bo[props.buf].modified and " ●" or "", group = "PulseModified" },
+		}
 	end,
 })
 
 require("codediff").setup({
+	highlights = {
+		char_insert = palette.plus_word,
+		char_delete = palette.minus_word,
+	},
 	explorer = {
 		width = 50,
 		auto_open_on_cursor = true,
@@ -201,9 +232,9 @@ vim.diagnostic.config({
 	virtual_text = {
 		spacing = 4,
 		source = "if_many",
-		prefix = "●",
+		prefix = "•",
 		format = function(diagnostic)
-			return string.format("%s (%s: %s)", diagnostic.message, diagnostic.source, diagnostic.code)
+			return diagnostic.message .. (diagnostic.code and " [" .. diagnostic.code .. "]" or "")
 		end,
 	},
 	severity_sort = true,

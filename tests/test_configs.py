@@ -1,6 +1,8 @@
 """Parse application configs and load code without plugins or network access."""
+import base64
 import json
 import os
+import plistlib
 from pathlib import Path
 import re
 import shutil
@@ -25,8 +27,7 @@ class ConfigTests(unittest.TestCase):
         # Zed intentionally uses JSON with comments and trailing commas.
         paths = [REPO / 'home/private_dot_claude/settings.json',
                  REPO / 'install/packages/winget.json',
-                 REPO / 'home/dot_config/fish/vendor/manifest.json',
-                 REPO / 'home/AppData/Local/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json']
+                 REPO / 'home/dot_config/fish/vendor/manifest.json']
         for path in paths:
             with self.subTest(path=str(path.relative_to(REPO))):
                 json.loads(path.read_text(encoding='utf-8'))
@@ -46,7 +47,7 @@ class ConfigTests(unittest.TestCase):
                                       capture_output=True, text=True, timeout=20, check=True).stdout
 
             chezmoi('apply', '--include=dirs,files')
-            for name in ('Pulse', 'KeyBindings', 'Shortcuts', 'Microsoft.PowerShell_profile'):
+            for name in ('Pulse', 'Colors', 'KeyBindings', 'Shortcuts', 'Microsoft.PowerShell_profile'):
                 self.assertTrue((home / 'Documents/PowerShell' / (name + '.ps1')).is_file())
             self.assertTrue((home / '.claude/CLAUDE.md').is_file())
             self.assertFalse((home / '.claude/settings.json').exists())
@@ -57,6 +58,56 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual({x['keys'] for x in settings['keybindings'] if x['id'] == 'unbound'},
                              {'ctrl+c', 'ctrl+v'})
             base = tomllib.loads((home / '.config/starship.toml').read_text(encoding='utf-8'))
+            palette = base['palettes']['pulse']
+            self.assertEqual(settings['profiles']['defaults']['colorScheme'], 'Pulse')
+            scheme, = [item for item in settings['schemes'] if item['name'] == 'Pulse']
+            themes = home / '.config/rex/themes'
+            iterm = (themes / 'Pulse.itermcolors').read_bytes()
+            page = (themes / 'Pulse.html').read_text(encoding='utf-8')
+            self.assertIn('base64,' + base64.b64encode(iterm).decode(), page)
+            self.assertIn('Merino Dark', page)
+            rex = plistlib.loads(iterm)
+            merino = ('484F58 FF7B72 3FB950 D29922 58A6FF BC8CFF 39C5CF B1BAC4 '
+                      '6E7681 FFA198 56D364 E3B341 79C0FF D2A8FF 56D4DD FFFFFF').split()
+            roaming = home / 'AppData/Roaming'
+            zed = json.loads((roaming / 'Zed/themes/Pulse.json').read_text())['themes'][0]['style']
+            for i, color in enumerate(('black', 'red', 'green', 'yellow', 'blue', 'purple', 'cyan', 'white')):
+                for offset, key in ((0, color), (8, 'bright' + color.title())):
+                    rgb = rex[f'Ansi {i + offset} Color']
+                    value = '#' + ''.join(f'{round(rgb[c + " Component"] * 255):02X}' for c in ('Red', 'Green', 'Blue'))
+                    self.assertEqual(value, '#' + merino[i + offset])
+                    self.assertEqual(scheme[key], value)
+                    ansi = ('bright_' if offset else '') + color.replace('purple', 'magenta')
+                    self.assertEqual(zed['terminal.ansi.' + ansi], value)
+            self.assertEqual(scheme['cursorColor'], palette['signal'])
+            self.assertEqual(zed['syntax']['keyword']['color'], palette['branch'])
+            self.assertEqual(zed['editor.active_line_number'], palette['path'])
+            self.assertEqual(zed['editor.active_line.background'], '#151C25')
+            self.assertEqual(zed['border'], '#36495C')
+            self.assertEqual(scheme['selectionBackground'], '#1C354B')
+            syntax = (roaming / 'bat/themes/Pulse.tmTheme').read_bytes()
+            self.assertEqual(plistlib.loads(syntax)['name'], 'Pulse')
+            self.assertEqual(syntax, (home / '.codex/themes/Pulse.tmTheme').read_bytes())
+            self.assertEqual(syntax, (roaming / 'yazi/config/Pulse.tmTheme').read_bytes())
+            yazi = tomllib.loads((roaming / 'yazi/config/theme.toml').read_text())
+            self.assertEqual(yazi['mgr']['syntect_theme'], '~/AppData/Roaming/yazi/config/Pulse.tmTheme')
+            claude = json.loads((home / '.claude/themes/pulse.json').read_text())['overrides']
+            self.assertEqual(claude['diffAddedWord'], palette['plus_word'])
+            self.assertEqual(claude['diffRemovedWord'], palette['minus_word'])
+            self.assertEqual(claude['diffAdded'], '#11251F')
+            self.assertEqual(claude['diffRemoved'], '#281B24')
+            self.assertEqual(claude['permission'], palette['warm'])
+            self.assertEqual(yazi['indicator']['current']['bg'], palette['selection'])
+            self.assertEqual(yazi['mode']['normal_main']['fg'], palette['signal'])
+            tabs = yazi['tabs']
+            self.assertEqual(tabs['active']['fg'], palette['path'])
+            self.assertEqual(tabs['active']['bg'], palette['selection'])
+            self.assertNotIn('bg', tabs['inactive'])
+            self.assertEqual(tabs['sep_inner'], {'open': '', 'close': ''})
+            self.assertEqual(tabs['sep_outer'], {'open': '', 'close': ''})
+            colors = (home / 'Documents/PowerShell/Colors.ps1').read_text()
+            self.assertIn("Command = '" + palette['added'] + "'", colors)
+            self.assertIn("bg+:" + palette['selection'], colors)
             for name in ('pulse-session', 'pulse-narrow'):
                 config = home / '.config/starship' / (name + '.toml')
                 layout = tomllib.loads(config.read_text(encoding='utf-8'))
@@ -64,9 +115,53 @@ class ConfigTests(unittest.TestCase):
                 self.assertNotIn('$cmd_duration', layout['format'])
                 self.assertIn('$python$conda', layout['format'])
                 self.assertNotIn('right_format', layout)
-            managed = chezmoi('managed', disabled=['powershell', 'starship', 'windows-terminal'])
-            for name in ('Pulse.ps1', 'pulse-session.toml', 'WindowsTerminal_'):
+            managed = chezmoi('managed', disabled=['powershell', 'starship', 'windows-terminal', 'codex', 'rex'])
+            for name in ('Pulse.ps1', 'pulse-session.toml', 'WindowsTerminal_', '.codex', '.config/rex'):
                 self.assertNotIn(name, managed)
+
+    @unittest.skipUnless(shutil.which('chezmoi'), 'chezmoi is not installed')
+    def test_pulse_without_starship_or_bat(self):
+        with tempfile.TemporaryDirectory(prefix='pulse minimal ') as temporary:
+            root = Path(temporary)
+            env = dict(os.environ, HOME=temporary, XDG_CONFIG_HOME=str(root / '.config'),
+                       XDG_CACHE_HOME=str(root / 'cache'), DOTFILES_SKIP_PDFJS='1')
+            for name in ('NO_COLOR', 'FZF_DEFAULT_OPTS', 'FZF_DEFAULT_OPTS_FILE'):
+                env.pop(name, None)
+            subprocess.run(['chezmoi', '--source', str(REPO), '--destination', temporary, '--no-tty',
+                            '--override-data', '{"chezmoi":{"os":"linux"},"disabledTools":["starship","bat"]}',
+                            'apply', '--include=dirs,files'], cwd=root, env=env, check=True)
+            config = root / '.config'
+            self.assertFalse((config / 'bat').exists())
+            self.assertFalse((config / 'starship.toml').exists())
+            self.assertTrue((config / 'yazi/Pulse.tmTheme').is_file())
+            if shutil.which('delta'):
+                self.assertIn('syntax-theme = TwoDark', (root / '.gitconfig.delta').read_text())
+            if shutil.which('fish') and shutil.which('fzf'):
+                script = """
+                    source ~/.config/fish/colors.fish
+                    test "$fish_color_command" = 95D9B4; or exit 1
+                    string match -q '*--layout=reverse*bg+:#1C354B*hl:#B6DCFA,hl+:#60E1EE:bold*border:#36495C*' -- "$FZF_DEFAULT_OPTS"; or exit 2
+                    echo auth.ts | fzf --filter auth; or exit 3
+                    set -gx FZF_DEFAULT_OPTS --no-sort
+                    source ~/.config/fish/colors.fish
+                    test "$FZF_DEFAULT_OPTS" = --no-sort
+                """
+                subprocess.run(['fish', '--no-config', '-c', script], env=env, cwd=root,
+                               capture_output=True, check=True, timeout=10)
+
+    @unittest.skipUnless(shutil.which('nvim') and shutil.which('chezmoi'), 'requires nvim and chezmoi')
+    def test_pulse_neovim_highlights_and_tabs(self):
+        with tempfile.TemporaryDirectory(prefix='pulse tabs ') as temporary:
+            root = Path(temporary)
+            config = root / '.config'
+            config.mkdir()
+            env = dict(os.environ, HOME=temporary, XDG_CONFIG_HOME=str(config), DOTFILES_SKIP_PDFJS='1',
+                       XDG_CACHE_HOME=str(root / 'cache'), XDG_STATE_HOME=str(root / 'state'),
+                       XDG_DATA_HOME=str(root / 'share'))
+            subprocess.run(['chezmoi', '--source', str(REPO), '--no-tty', 'apply', '--include=dirs,files',
+                            str(config / 'nvim')], cwd=root, env=env, check=True)
+            subprocess.run(['nvim', '--headless', '-u', 'NONE', '-i', 'NONE', '-n', '-l',
+                            str(REPO / 'tests/pulse.lua')], env=env, cwd=root, check=True, timeout=10)
 
     def test_git_attributes_for_windows_scripts(self):
         paths = ('example.cmd', 'example.CMD', 'example.bat', 'example.BAT', 'example.sh')
@@ -81,16 +176,19 @@ class ConfigTests(unittest.TestCase):
                                 capture_output=True, text=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-    @unittest.skipUnless(shutil.which('bat') and shutil.which('eza'), 'bat/eza are not installed')
+    @unittest.skipUnless(all(shutil.which(c) for c in ('bat', 'eza', 'chezmoi')), 'bat/eza/chezmoi required')
     def test_bat_and_eza_without_user_theme_cache(self):
         with tempfile.TemporaryDirectory(prefix='dotfiles-cli-') as temporary:
             root = Path(temporary)
             sample = root / 'sample.txt'
+            (root / '.config').mkdir()
             sample.write_text('example\n')
-            env = dict(os.environ, HOME=temporary, XDG_CONFIG_HOME=str(root / 'config'),
+            env = dict(os.environ, HOME=temporary, XDG_CONFIG_HOME=str(root / '.config'),
                        XDG_CACHE_HOME=str(root / 'cache'),
                        BAT_CONFIG_PATH=str(REPO / 'home/dot_config/bat/config'),
-                       EZA_CONFIG_DIR=str(REPO / 'home/dot_config/eza'))
+                       EZA_CONFIG_DIR=str(root / '.config/eza'), DOTFILES_SKIP_PDFJS='1')
+            subprocess.run(['chezmoi', '--source', str(REPO), '--no-tty', 'apply', '--include=dirs,files',
+                            str(root / '.config/eza')], env=env, cwd=root, check=True)
             for command in (
                 ['bat', '--paging=never', '--color=never', str(sample)],
                 ['eza', '--color=never', '--icons=auto', str(root)],
@@ -149,12 +247,13 @@ class ConfigTests(unittest.TestCase):
                 env.pop(name, None)
             subprocess.run(['chezmoi', '--source', str(REPO), '--no-tty', 'apply',
                             str(config / 'starship.toml'), str(config / 'starship/pulse-narrow.toml'),
-                            str(config / 'fish/pulse.fish')], env=env, cwd=root, check=True)
+                            str(config / 'fish/colors.fish'), str(config / 'fish/pulse.fish')], env=env, cwd=root, check=True)
 
             def render(command, cols=96, lines=24, platform='Linux'):
                 script = r'''
                     set -l platform $argv[1]
                     starship init fish | source
+                    source "$__fish_config_dir/colors.fish"
                     source "$__fish_config_dir/pulse.fish"
                     set -g COLUMNS $argv[2]
                     set -g LINES $argv[3]

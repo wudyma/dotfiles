@@ -22,6 +22,25 @@ warm = '#F2C681'
 added = '#95D9B4'
 alert = '#FF889B'
 
+# Shared by chezmoi even when the prompt itself is disabled.
+surface = '#0D1117'
+panel = '#151C25'
+selection = '#1C354B'
+edge = '#36495C'
+text = '#E6EDF3'
+comment = '#91A4B8'
+history = '#899EB4'
+suggestion = '#798EA5'
+blue = '#79C0FF'
+plus = '#11251F'
+minus = '#281B24'
+plus_word = '#205343'
+minus_word = '#62303F'
+plus_text = '#ACECD0'
+minus_text = '#FFB5C0'
+secondary = '#B9C7D5'
+gutter = '#798DA3'
+
 [env_var.PULSE_GAP]
 format = '$env_value'
 

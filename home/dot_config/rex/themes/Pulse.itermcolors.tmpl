@@ -1,0 +1,22 @@
+{{- $p := (include "dot_config/starship.toml" | fromToml).palettes.pulse -}}
+{{- $colors := dict "Background" $p.surface "Foreground" $p.text "Cursor" $p.signal
+    "Cursor Text" $p.surface "Selection" $p.selection "Selected Text" $p.text "Bold" $p.text -}}
+{{- range $i, $color := include ".chezmoitemplates/merino.json" | fromJson -}}
+  {{- $_ := set $colors (printf "Ansi %d" $i) $color -}}
+{{- end -}}
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+{{- range $name, $hex := $colors }}
+  <key>{{ $name }} Color</key>
+  <dict>
+    <key>Color Space</key><string>sRGB</string>
+    {{- range $i, $component := list "Red" "Green" "Blue" }}
+    {{- $start := add1 (mul 2 $i) | int }}
+    <key>{{ $component }} Component</key><real>{{ divf (int (printf "0x%s" (substr $start (add $start 2 | int) $hex))) 255 }}</real>
+    {{- end }}
+  </dict>
+{{- end }}
+</dict>
+</plist>

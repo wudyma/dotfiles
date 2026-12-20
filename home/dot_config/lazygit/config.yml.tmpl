@@ -1,0 +1,22 @@
+{{- $p := (include "dot_config/starship.toml" | fromToml).palettes.pulse -}}
+gui:
+  nerdFontsVersion: "3"
+  border: rounded
+  theme:
+    activeBorderColor: ["{{ $p.line }}"]
+    searchingActiveBorderColor: ["{{ $p.signal }}", bold]
+    inactiveBorderColor: ["{{ $p.edge }}"]
+    optionsTextColor: ["{{ $p.path }}"]
+    selectedLineBgColor: ["{{ $p.selection }}"]
+    inactiveViewSelectedLineBgColor: ["{{ $p.panel }}"]
+    cherryPickedCommitBgColor: ["{{ $p.chip }}"]
+    cherryPickedCommitFgColor: ["{{ $p.branch }}"]
+    unstagedChangesColor: ["{{ $p.warm }}"]
+    defaultFgColor: ["{{ $p.text }}"]
+{{ if lookPath "delta" -}}
+git:
+  diffRenderers:
+    - command: delta --paging=never
+    - type: rawGit
+      name: Git
+{{ end -}}

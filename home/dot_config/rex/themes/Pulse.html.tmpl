@@ -1,0 +1,44 @@
+{{- $p := (include "dot_config/starship.toml" | fromToml).palettes.pulse -}}
+{{- $ansi := include ".chezmoitemplates/merino.json" | fromJson -}}
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merino Dark × Pulse</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: {{ $p.surface }}; color: {{ $p.text }}; font: 16px/1.7 system-ui, sans-serif }
+  main { margin: auto; width: min(700px, 91%); padding: clamp(32px, 10vh, 96px) 0 }
+  header, .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap }
+  h1 { font-size: 30px; line-height: 1.25; margin: 0; letter-spacing: -1px }
+  small, p { color: {{ $p.muted }} }
+  b { color: {{ $p.signal }} }
+  a { padding: 10px 18px; border-radius: 8px; text-decoration: none; color: {{ $p.surface }}; background: {{ $p.signal }}; font-weight: 650 }
+  a:hover, a:focus-visible { background: {{ $p.path }} }
+  section { border: 1px solid {{ $p.edge }}; border-radius: 12px; margin: 32px 0 20px; overflow: hidden }
+  code, .row { font: 15px/1.65 'Maple Mono NF CN', 'Cascadia Mono', monospace }
+  .row { padding: 10px 20px; background: {{ $p.panel }}; color: {{ $p.path }} }
+  .row span { color: {{ $p.branch }}; background: {{ $p.chip }}; border-radius: 99px; padding: 0 10px }
+  code { display: block; overflow-x: auto; padding: 20px; white-space: nowrap }
+  .samples { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px }
+  .samples i { height: 21px; border-radius: 4px }
+  p { margin-top: 26px; font-size: 15px } strong { color: {{ $p.text }} }
+</style>
+<main>
+  <header>
+    <div><h1><b>◇</b> Pulse</h1><small>Rex　/　Merino Dark　·　ANSI 16</small></div>
+    <a download="Pulse.itermcolors" href="data:application/octet-stream;base64,{{ includeTemplate "dot_config/rex/themes/Pulse.itermcolors.tmpl" . | b64enc }}">下载备用色板 ↓</a>
+  </header>
+  <section>
+    <div class="row">src/auth.ts <span>fix/auth</span></div>
+    <code><span style="color:{{ $p.comment }}">// Renew before expiry</span><br>
+    <span style="color:{{ $p.branch }}">const</span> ttl = <span style="color:{{ $p.blue }}">getTTL</span>(<span style="color:{{ $p.added }}">'session'</span>, <span style="color:{{ $p.warm }}">60</span>);<b>▏</b></code>
+  </section>
+  <div class="samples" aria-label="ANSI 标准色和亮色">
+  {{- range $ansi }}
+    <i style="background:{{ . }}" title="{{ . }}"></i>
+  {{- end }}
+  </div>
+  <p>在 <strong>Rex → Settings → Themes</strong> 选择内置的 <strong>Merino Dark</strong> 即可，无需导入文件。<br>备用色板沿用相同的 16 色，将光标设为冰青色，选区设为深蓝色。</p>
+</main>
+</html>

@@ -10,6 +10,8 @@ if (Test-Path -LiteralPath $localProfile -PathType Leaf) { . $localProfile }
 
 . (Join-Path $PSScriptRoot 'Shortcuts.ps1')
 . (Join-Path $PSScriptRoot 'KeyBindings.ps1')
+$colorsFile = Join-Path $PSScriptRoot 'Colors.ps1'
+if (Test-Path -LiteralPath $colorsFile -PathType Leaf) { . $colorsFile }
 if (Get-Command zoxide -ErrorAction SilentlyContinue) {
     # Let Starship own prompt. Track directory changes even when fzf changes
     # location without accepting the current command line.

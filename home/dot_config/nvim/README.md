@@ -1,6 +1,6 @@
 # wudyma 的 Neovim 配置
 
-从项目根目录运行 `nvim .` 浏览目录，或用 `nvim 文件名` 直接编辑。默认主题是透明的 **GitHub Dark Default**。下文的 `<leader>` 和 `<localleader>` 都是空格。例如，`<leader>yf` 表示在普通模式下依次按空格、`y`、`f`。
+从项目根目录运行 `nvim .` 浏览目录，或用 `nvim 文件名` 直接编辑。默认主题是以透明 GitHub Dark Default 为底的 **Pulse**。下文的 `<leader>` 和 `<localleader>` 都是空格。例如，`<leader>yf` 表示在普通模式下依次按空格、`y`、`f`。
 
 ## 启动与插件管理
 
@@ -21,15 +21,21 @@
 
 ## 主题与编辑界面
 
-默认配色名为 `github_dark_default`。编辑区、非活动窗口和普通浮窗的背景透出终端底色，选区、光标行和当前标签保留各自的高亮。终端自身的不透明度决定能否看到桌面。运行 `:echo g:colors_name` 可查看当前配色。[GitHub 主题项目](https://github.com/projekt0n/github-nvim-theme)
+默认配色名为 `github_dark_default`。[Pulse](lua/wudyma/config/pulse.lua) 在加载时套用 Starship 的调色板。编辑区透出终端底色，浮窗和当前行使用深石墨灰，选区使用深海蓝。终端自身的不透明度决定能否看到桌面。运行 `:echo g:colors_name` 可查看当前配色。[GitHub 主题项目](https://github.com/projekt0n/github-nvim-theme)
 
 | 用途 | 做法 |
 | --- | --- |
 | 当前会话切换到透明的 Solarized Osaka | `:colorscheme solarized-osaka` |
-| 切回 GitHub Dark Default | `:colorscheme github_dark_default` |
+| 切回 Pulse | `:colorscheme github_dark_default` |
 | 更改下次启动的主题 | 修改 [plugins/ui.lua](lua/wudyma/plugins/ui.lua) 中的 `vim.cmd.colorscheme(...)` |
 
-Lualine 在透明的中段显示文件路径、诊断和 Git 改动，两侧显示模式、分支和光标位置。较深的路径保留首段和末两段。GitHub Dark Default 的蓝色模式标签和圆角分隔符形成统一的状态栏风格。打开多个标签页时，自定义标签栏显示文件名和修改标记；Incline 在窗口角落显示文件名。Snacks 提供搜索和通知，诊断按严重程度排序，插入模式下暂停刷新。颜色字面量通过背景色块预览。
+状态栏用透明底的 `◇ NORMAL` 标识模式。普通模式用青色，插入模式用薄荷绿，可视模式用淡紫，替换模式用珊瑚红。Git 分支沿用 Starship 的深紫色圆角底，当前标签用深蓝色圆角底。其余标签和分屏文件名保持透明，暖黄色圆点表示未保存。
+
+单标签时状态栏优先显示文件名和修改标记。长文件名从中间省略，尽量保留开头和扩展名。空间不足时先收起目录、进度和 Git 改动计数。小于 72 列时隐藏分支、改动计数和目录。小于 48 列时诊断只显示错误和警告，空间紧张时模式名缩成首字母。
+
+多标签时文件名和修改圆点移到标签栏，状态栏保留目录和只读标记。同名文件会补上最短的区分路径，例如 `auth/index.ts` 和 `profile/index.ts`。关闭重名标签后自动恢复短文件名。标签栏优先保留当前文件，`‹` 和 `›` 表示还有其他标签。
+
+Incline 仅标注分屏中的非活动窗口。Snacks 提供搜索和通知，诊断按严重程度排序，插入模式下暂停刷新。颜色字面量通过背景色块预览。内置终端使用 Merino Dark 的 16 色。
 
 ## 日常编辑
 
@@ -86,7 +92,7 @@ Tree-sitter 负责解析、折叠和适用文件的缩进。配置请求安装 L
 
 ### 本机验证记录（2026-12-07）
 
-在 Linux ARM64、Neovim 0.12.7 上验证了 24 个插件的加载及锁定版本。临时 Lua 项目中，lua_ls 成功附加，Tree-sitter 能解析文件，保存时 StyLua 正常格式化；Oil 能打开目录，Snacks 能搜到样例文件。切换两个主题后，GitHub Dark Default 的活动窗口、非活动窗口和普通浮窗均未设置背景色。
+在 Linux ARM64、Neovim 0.12.7 上验证了 24 个插件的加载及锁定版本。临时 Lua 项目中，lua_ls 成功附加，Tree-sitter 能解析文件，保存时 StyLua 正常格式化；Oil 能打开目录，Snacks 能搜到样例文件。Pulse 保留活动和非活动编辑窗口的透明背景，普通浮窗使用深色面板。
 
 Selene 用于手动检查 Lua 代码。Unix 安装脚本通过 Homebrew 安装它；只链接了配置的 Linux ARM64 机器可运行 `brew install selene`。该平台使用 Homebrew 的原生二进制，Mason 跳过该工具。其他平台已有可执行文件时也会复用它。在 Neovim 中运行 `:echo exepath('selene')` 查看路径，编辑 Lua 文件时运行 `:!selene -- %:p:S` 检查已保存的内容。[Homebrew 安装包](https://formulae.brew.sh/formula/selene) · [Mason 平台清单](https://github.com/mason-org/mason-registry/blob/main/packages/selene/package.yaml)
 

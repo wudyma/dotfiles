@@ -1,0 +1,20 @@
+{{- $p := (include "dot_config/starship.toml" | fromToml).palettes.pulse -}}
+$PulseHistoryColor = "`e[38;2;{{ template "rgb" $p.history }}m"
+$PulseLineColor = "`e[38;2;{{ template "rgb" $p.line }}m"
+if (!$env:FZF_DEFAULT_OPTS -and !$env:FZF_DEFAULT_OPTS_FILE -and !$env:NO_COLOR) {
+    $env:FZF_DEFAULT_OPTS = '--layout=reverse --border {{ template "fzf" $p }}'
+}
+if (!(Get-Command Set-PSReadLineOption -ErrorAction SilentlyContinue)) { return }
+Set-PSReadLineOption -Colors @{
+    Command = '{{ $p.added }}'
+    Parameter = '{{ $p.path }}'
+    String = '{{ $p.warm }}'
+    Operator = '{{ $p.signal }}'
+    Keyword = '{{ $p.branch }}'
+    Comment = '{{ $p.comment }}'
+    Error = '{{ $p.alert }}'
+    Selection = "`e[38;2;{{ template "rgb" $p.text }};48;2;{{ template "rgb" $p.selection }}m"
+}
+if ((Get-Command Set-PSReadLineOption).Parameters.ContainsKey('PredictionViewStyle')) {
+    Set-PSReadLineOption -Colors @{ InlinePrediction = '{{ $p.suggestion }}' }
+}

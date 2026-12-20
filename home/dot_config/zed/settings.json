@@ -17,12 +17,12 @@
     }
   },
   // Themes
-  "theme": "One Dark",
+  "theme": "Pulse",
   // Typography
   "buffer_font_family": "Maple Mono NF CN",
   "buffer_font_size": 16,
   "buffer_line_height": {
-    "custom": 1.8
+    "custom": 1.48
   },
   "buffer_font_features": {
     "calt": true

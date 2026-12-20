@@ -25,14 +25,10 @@ AppData
 Documents
 {{ end }}
 
-{{ if or (ne .chezmoi.os "darwin") (env "XDG_CONFIG_HOME") (not (lookPath "delta")) }}
+{{ if or (ne .chezmoi.os "darwin") (env "XDG_CONFIG_HOME") }}
 Library
 {{ else }}
 .config/lazygit
-{{ end }}
-{{ if not (lookPath "delta") }}
-.config/lazygit
-AppData/Local/lazygit
 {{ end }}
 
 .DS_Store

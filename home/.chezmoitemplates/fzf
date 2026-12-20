@@ -1,0 +1,2 @@
+--pointer=› --marker=◆ --color=fg:{{ .secondary }},bg:-1,fg+:{{ .text }},bg+:{{ .selection }},hl:{{ .path }},hl+:{{ .signal }}:bold,prompt:{{ .signal }},pointer:{{ .signal }},marker:{{ .added }},info:{{ .muted }},spinner:{{ .branch }},header:{{ .path }},border:{{ .edge }},gutter:-1
+{{- /* No trailing newline in shell strings. */ -}}

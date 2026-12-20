@@ -1,5 +1,106 @@
 ---@class utils.lualine
 local M = {}
+local tabs = require("wudyma.utils.tabline")
+
+-- Leave space for the path at 72 columns, up to Starship's 19-cell limit.
+-- Lualine escapes % before calling fmt, so measure the unescaped text.
+function M.branch(branch, available)
+	local name = branch:gsub("%%%%", "%%")
+	local width = math.min(available or 19, 19, math.max(12, vim.o.columns - 60))
+	local label = tabs.shorten(name, width)
+	return label:gsub("%%", "%%%%"), vim.fn.strwidth(label)
+end
+
+-- Lualine draws a/b/c before x/y/z. Reserve the right-hand counters first,
+-- then measure the actual mode, branch and project shown in this redraw.
+function M.layout()
+	local layout = {}
+	local room, diagnostics, diff, show_progress
+	local severity = vim.diagnostic.severity
+
+	-- Include one space per counter and the final right padding.
+	local function counter_width(counts, symbol_width)
+		local width = 0
+		for _, count in pairs(counts) do
+			if count > 0 then
+				width = width + 1 + symbol_width + #tostring(count)
+			end
+		end
+		return width > 0 and width + 1 or 0
+	end
+
+	function layout.mode(mode)
+		local columns = vim.o.columns
+		-- Reserve enough digits for the whole file and ordinary cursor motion.
+		local position = #tostring(vim.fn.line("$")) + 1 + math.max(3, #tostring(vim.fn.charcol(".")))
+		room = columns - position - 4 -- location and path padding
+		if vim.fn.reg_recording() ~= "" then
+			room = room - 5
+		end
+		local counts = vim.diagnostic.count(0)
+		diagnostics = { error = counts[severity.ERROR], warn = counts[severity.WARN] }
+		if columns >= 48 then
+			diagnostics.info, diagnostics.hint = counts[severity.INFO], counts[severity.HINT]
+			if room - counter_width(diagnostics, 2) < 20 then
+				diagnostics.info, diagnostics.hint = nil, nil
+			end
+		end
+		room = room - counter_width(diagnostics, 2)
+		if room < 24 then
+			mode = mode:sub(1, 1)
+		end
+		room = room - #mode - 4 -- diamond, space and padding
+		return "◇ " .. mode
+	end
+
+	function layout.branch(branch)
+		-- Keep 16 cells for the file and its markers, plus the two caps and icon.
+		local label, width = M.branch(branch, math.max(6, room - 20))
+		if label ~= "" then
+			room = room - 4 - width
+		end
+		return label
+	end
+
+	function layout.root(root)
+		local width = vim.fn.strwidth((root:gsub("%%%%", "%%"))) + 2
+		if root == "" or room - width < 24 then
+			return ""
+		end
+		room = room - width
+		return root
+	end
+
+	function layout.path_width(icon_width)
+		local space = room - icon_width
+		local git = vim.b.gitsigns_status_dict
+		diff = nil
+		if vim.o.columns >= 72 and git then
+			local changes = { added = git.added, modified = git.changed, removed = git.removed }
+			local width = counter_width(changes, 1)
+			if space - width >= 16 then
+				diff = changes
+				space = space - width
+			end
+		end
+		show_progress = vim.o.columns >= 90 and space >= 25
+		return space - (show_progress and 5 or 0)
+	end
+
+	function layout.diagnostics()
+		return diagnostics
+	end
+
+	function layout.diff()
+		return diff
+	end
+
+	function layout.progress()
+		return show_progress
+	end
+
+	return layout
+end
 
 -- Root detection markers (similar to LazyVim)
 local root_patterns = { ".git", "lua", "package.json", "Makefile", "Cargo.toml", "go.mod", "pyproject.toml" }
@@ -18,7 +119,7 @@ local function normalize(path)
 		path = vim.fn.expand(path)
 	end
 	path = vim.uv.fs_realpath(path) or path
-	return path:gsub("/$", "")
+	return vim.fs.normalize(path)
 end
 
 --- Find the project root directory
@@ -40,29 +141,9 @@ local function get_root()
 	return normalize(get_cwd())
 end
 
---- ⏺ The pretty_path function (lines 82-149) creates a lualine component that displays the current file path in a formatted, condensed way. Here's what it does:
---
--- Options (with defaults):
--- - relative: "cwd" or "root" - determines what the path is relative to
--- - modified_hl: "MatchParen" - highlight group for modified files
--- - directory_hl: "" - highlight group for directory portion
--- - filename_hl: "Bold" - highlight group for filename
--- - modified_sign: "" - symbol appended to modified files
--- - readonly_icon: " 󰌾 " - icon shown for readonly files
--- - length: 3 - max number of path segments to show
---
--- Behavior:
---
--- 1. Makes path relative - Strips the cwd or project root prefix from the absolute path, showing only the relevant portion
--- 2. Truncates long paths - If the path has more segments than length, it shows the first segment, an ellipsis (…), then the last segments. For example: src/…/components/Button.lua
--- 3. Applies highlighting - Different highlight groups for:
---   - Directory portion (dimmer by default)
---   - Filename (bold by default)
---   - Modified files (uses MatchParen highlight)
--- 4. Shows indicators - Appends a modified sign if the buffer is modified, and a readonly icon if the buffer is readonly
--- 5. Windows compatibility - Handles case-insensitive path matching on Windows
-
----@param opts? {relative: "cwd"|"root", modified_hl: string?, directory_hl: string?, filename_hl: string?, modified_sign: string?, readonly_icon: string?, length: number?}
+-- With multiple tabs, keep the directory here and the file in the tab.
+-- The read-only indicator remains available in either layout.
+---@param opts? {relative: "cwd"|"root", modified_hl: string?, directory_hl: string?, filename_hl: string?, modified_sign: string?, readonly_icon: string?, length: number?, file_icon: boolean?, width: fun(icon_width:integer):integer}
 function M.pretty_path(opts)
 	opts = vim.tbl_extend("force", {
 		relative = "cwd",
@@ -74,8 +155,17 @@ function M.pretty_path(opts)
 		length = 3,
 	}, opts or {})
 
-	return function(self)
+	return function()
 		local path = vim.fn.expand("%:p") --[[@as string]]
+		local in_tab = tabs.shows_filename()
+		local icon, icon_hl = "", ""
+		if opts.file_icon and vim.o.columns >= 60 and not in_tab and vim.bo.filetype ~= "" and path ~= "" then
+			icon, icon_hl = tabs.get_icon(vim.fs.basename(path))
+			if icon ~= "" then
+				icon = icon .. " "
+			end
+		end
+		local width = opts.width and opts.width(vim.fn.strwidth(icon)) or vim.o.columns - 30
 
 		if path == "" then
 			return ""
@@ -84,22 +174,8 @@ function M.pretty_path(opts)
 		-- Normalize path
 		path = normalize(path)
 
-		-- Make path relative
-		local cwd = normalize(get_cwd())
-		local root = opts.relative == "root" and get_root() or cwd
-
-		-- Case-insensitive matching on Windows
-		local path_lower = path:lower()
-		local root_lower = root:lower()
-		if vim.fn.has("win32") == 1 then
-			if path_lower:find(root_lower, 1, true) == 1 then
-				path = path:sub(#root + 2)
-			end
-		else
-			if path:find(root, 1, true) == 1 then
-				path = path:sub(#root + 2)
-			end
-		end
+		local root = opts.relative == "root" and get_root() or normalize(get_cwd())
+		path = vim.fs.relpath(root, path) or path
 
 		-- Split path into segments
 		local sep = package.config:sub(1, 1)
@@ -114,72 +190,43 @@ function M.pretty_path(opts)
 			parts = truncated
 		end
 
-		-- Separate directory and filename
-		local filename = parts[#parts]
-		local dir = ""
-		if #parts > 1 then
-			dir = table.concat(vim.list_slice(parts, 1, #parts - 1), sep) .. sep
-		end
-
-		-- Build the formatted string with highlights
-		local hl_group = "lualine_c_normal"
-		if self and self.options and self.options.section then
-			hl_group = "lualine_" .. self.options.section .. "_normal"
-		end
-
-		-- Apply directory highlight
-		local dir_hl = opts.directory_hl ~= "" and opts.directory_hl or nil
-		local dir_part = dir_hl and ("%#" .. dir_hl .. "#" .. dir .. "%#" .. hl_group .. "#") or dir
-
-		-- Check if modified
-		local modified = vim.bo.modified
+		local compact = vim.o.columns < 72
 		local readonly = vim.bo.readonly or not vim.bo.modifiable
-
-		-- Apply filename highlight (modified takes precedence)
-		local file_hl = modified and opts.modified_hl or opts.filename_hl
-		local file_part = file_hl and file_hl ~= "" and ("%#" .. file_hl .. "#" .. filename .. "%#" .. hl_group .. "#")
-			or filename
-
-		-- Build result
-		local result = dir_part .. file_part
-
-		-- Add modified sign
-		if modified and opts.modified_sign ~= "" then
-			result = result .. opts.modified_sign
+		width = width - (readonly and vim.fn.strwidth(opts.readonly_icon) or 0)
+		width = width - (not in_tab and vim.bo.modified and vim.fn.strwidth(opts.modified_sign) or 0)
+		local dir, filename = "", parts[#parts]
+		filename = tabs.filename(filename, math.max(1, width))
+		local available = width - (in_tab and 0 or vim.fn.strwidth(filename))
+		if #parts > 1 and not compact and available >= 4 then
+			dir = table.concat(vim.list_slice(parts, 1, #parts - 1), sep) .. sep
+			dir = tabs.shorten(dir, math.min(available, math.floor(vim.o.columns / 3)), true)
 		end
 
-		-- Add readonly icon
+		local function highlight(group, text)
+			if text == "" then
+				return ""
+			end
+			local escaped = text:gsub("%%", "%%%%")
+			if not group or group == "" then
+				return escaped
+			end
+			return "%#" .. group .. "#" .. escaped .. "%#lualine_c_normal#"
+		end
+
+		local result = highlight(icon_hl, icon) .. highlight(opts.directory_hl, dir)
+		if not in_tab then
+			result = result .. highlight(opts.filename_hl, filename)
+			if vim.bo.modified then
+				result = result .. highlight(opts.modified_hl, opts.modified_sign)
+			end
+		end
 		if readonly then
 			result = result .. opts.readonly_icon
 		end
-
 		return result
 	end
 end
 
--- ⏺ The root_dir function (lines 152-193) creates a lualine component that displays the project root directory name with configurable visibility based on its relationship to the current working directory.
---
---   Options (with defaults):
---   - cwd: false - show when root equals cwd
---   - subdirectory: true - show when root is a subdirectory of cwd
---   - parent: true - show when root is a parent of cwd
---   - other: true - show when root and cwd are unrelated
---   - icon: "󱉭 " - icon displayed before the directory name
---   - color: function returning Special highlight color
---
---   Behavior:
---
---   1. Determines relationship between the project root and cwd, then decides whether to show the component based on that relationship:
---     - root == cwd: Only shows if opts.cwd is true
---     - root is inside cwd (e.g., cwd=~/projects, root=~/projects/myapp): Shows if opts.subdirectory is true
---     - root is parent of cwd (e.g., cwd=~/projects/myapp/src, root=~/projects/myapp): Shows if opts.parent is true
---     - unrelated paths: Shows if opts.other is true
---   2. Returns a lualine component table with:
---     - A function that renders the icon + directory basename
---     - A cond function that hides the component when the relationship option is disabled
---     - The configured color
---
---   Use case: This lets you show the project root name in your statusline only in certain situations—for example, hiding it when you're already at the root (since it's obvious), but showing it when you've cd'd into a subdirectory.
 ---@param opts? {cwd:false, subdirectory: true, parent: true, other: true, icon?:string}
 function M.root_dir(opts)
 	opts = vim.tbl_extend("force", {
@@ -215,10 +262,8 @@ function M.root_dir(opts)
 
 	return {
 		function()
-			return (opts.icon and opts.icon .. " ") .. get()
-		end,
-		cond = function()
-			return type(get()) == "string"
+			local name = vim.o.columns >= 90 and get()
+			return name and (opts.icon or "") .. (name:gsub("%%", "%%%%")) or ""
 		end,
 		color = opts.color,
 	}

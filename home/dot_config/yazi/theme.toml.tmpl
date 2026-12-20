@@ -1,0 +1,85 @@
+{{- $p := (include "dot_config/starship.toml" | fromToml).palettes.pulse -}}
+[mgr]
+cwd = { fg = "{{ $p.path }}", bold = true }
+find_keyword = { fg = "{{ $p.path }}", underline = true }
+find_position = { fg = "{{ $p.muted }}" }
+marker_copied = { fg = "{{ $p.added }}", bg = "{{ $p.added }}" }
+marker_cut = { fg = "{{ $p.alert }}", bg = "{{ $p.alert }}" }
+marker_marked = { fg = "{{ $p.branch }}", bg = "{{ $p.branch }}" }
+marker_selected = { fg = "{{ $p.warm }}", bg = "{{ $p.warm }}" }
+count_copied = { fg = "{{ $p.surface }}", bg = "{{ $p.added }}" }
+count_cut = { fg = "{{ $p.surface }}", bg = "{{ $p.alert }}" }
+count_selected = { fg = "{{ $p.surface }}", bg = "{{ $p.warm }}" }
+border_symbol = "│"
+border_style = { fg = "{{ $p.edge }}" }
+syntect_theme = "{{ if eq .chezmoi.os "windows" }}~/AppData/Roaming/yazi/config{{ else }}~/.config/yazi{{ end }}/Pulse.tmTheme"
+
+[indicator]
+parent = { bg = "{{ $p.panel }}" }
+current = { fg = "{{ $p.text }}", bg = "{{ $p.selection }}", bold = true }
+preview = { bg = "{{ $p.panel }}" }
+padding = { open = " ", close = " " }
+
+[tabs]
+active = { fg = "{{ $p.path }}", bg = "{{ $p.selection }}", bold = true }
+inactive = { fg = "{{ $p.muted }}" }
+sep_inner = { open = "", close = "" }
+sep_outer = { open = "", close = "" }
+
+[mode]
+{{ range $name, $color := dict "normal" $p.signal "select" $p.branch "unset" $p.warm -}}
+{{ $name }}_main = { fg = "{{ $color }}", bg = "{{ $p.selection }}", bold = true }
+{{ $name }}_alt = { fg = "{{ $p.muted }}", bg = "{{ $p.panel }}" }
+{{ end }}
+[status]
+perm_sep = { fg = "{{ $p.line }}" }
+perm_type = { fg = "{{ $p.path }}" }
+perm_read = { fg = "{{ $p.muted }}" }
+perm_write = { fg = "{{ $p.warm }}" }
+perm_exec = { fg = "{{ $p.added }}" }
+progress_label = { fg = "{{ $p.text }}", bold = true }
+progress_normal = { fg = "{{ $p.added }}", bg = "{{ $p.panel }}" }
+progress_error = { fg = "{{ $p.alert }}", bg = "{{ $p.panel }}" }
+
+[pick]
+border = { fg = "{{ $p.edge }}" }
+active = { fg = "{{ $p.signal }}", bold = true }
+inactive = { fg = "{{ $p.muted }}" }
+
+[input]
+border = { fg = "{{ $p.line }}" }
+selected = { bg = "{{ $p.selection }}" }
+
+[cmp]
+border = { fg = "{{ $p.edge }}" }
+
+[tasks]
+border = { fg = "{{ $p.edge }}" }
+hovered = { bg = "{{ $p.selection }}" }
+
+[which]
+mask = { bg = "{{ $p.panel }}" }
+cand = { fg = "{{ $p.path }}" }
+rest = { fg = "{{ $p.muted }}" }
+desc = { fg = "{{ $p.text }}" }
+
+[help]
+on = { fg = "{{ $p.signal }}" }
+run = { fg = "{{ $p.branch }}" }
+hovered = { bg = "{{ $p.selection }}" }
+
+[notify]
+title_info = { fg = "{{ $p.path }}" }
+title_warn = { fg = "{{ $p.warm }}" }
+title_error = { fg = "{{ $p.alert }}" }
+
+[filetype]
+rules = [
+  { url = "*/", fg = "{{ $p.path }}" },
+  { url = "*", is = "orphan", fg = "{{ $p.alert }}" },
+  { url = "*", is = "exec", fg = "{{ $p.added }}" },
+  { url = "*", is = "link", fg = "{{ $p.blue }}" },
+  { mime = "{image,audio,video}/*", fg = "{{ $p.branch }}" },
+  { mime = "application/{zip,rar,7z*,tar,gzip,xz,zstd,bzip*}", fg = "{{ $p.warm }}" },
+  { url = "*", fg = "{{ $p.text }}" },
+]

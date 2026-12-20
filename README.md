@@ -56,10 +56,10 @@ sets Neovim as editor and uses delta when available. Existing chezmoi settings
 are preserved. Verify `chezmoi source-path` points to this checkout's `home`.
 
 Open a new Rex block and check `cm tools` and `cm status`. For Windows Terminal
-as a fallback, the stable Store profile uses PowerShell, GitHub Dark Default,
+as a fallback, the stable Store profile uses PowerShell, Pulse,
 Maple Mono NF CN, 92% opacity and a cyan bar cursor. Use `Ctrl+Shift+C/V` for
 copy and paste. `Ctrl+C` interrupts a command and Neovim receives `Ctrl+V`.
-In Rex, select the same font and colors in the client. For remote Windows
+In Rex, select the built-in [Merino Dark palette](#pulse-colors). For remote Windows
 clipboard setup see the [Neovim guide](home/dot_config/nvim/README.md).
 
 The [PowerShell profile](home/Documents/PowerShell/Microsoft.PowerShell_profile.ps1)
@@ -317,7 +317,9 @@ before reusing this repo under another identity.
 
 When `delta` is on PATH at apply time, chezmoi installs `~/.gitconfig.delta`
 and the Lazygit diff configuration. Git, Lazygit and the chezmoi pager above
-share Bat's Catppuccin Mocha syntax theme. Reapply after installing delta.
+share bat's Pulse syntax theme. Reapply after installing delta or bat.
+Lazygit keeps its Pulse interface when delta is unavailable. When bat is
+missing or disabled, delta falls back to its bundled TwoDark theme.
 
 - Git uses delta for paged output such as `git diff`, `git show` and `git log -p`.
   Interactive patch selection (`git add -p`) uses color only. Use
@@ -336,17 +338,50 @@ each machine. The installer does not supply credentials.
 ## Applications
 
 - **Neovim:** Plain `nvim` loads wudyma’s configuration, based on [craftzdog/dotfiles at `e726259`](https://github.com/craftzdog/dotfiles/tree/e7262598454b7e6d66c9d07276b5aaf8cab01588/dot_config/nvim).
-  It uses transparent GitHub Dark Default, the Snacks picker, Oil, Blink completion, and native LSP.
+  It layers Pulse on transparent GitHub Dark Default and uses the Snacks picker, Oil, Blink completion, and native LSP.
   See the [中文 Neovim 配置说明](home/dot_config/nvim/README.md) for keymaps, themes, language tools, and configuration files.
   Use Neovim 0.12+ and Git. The picker uses ripgrep and fd, and parser installation
   uses the tree-sitter CLI and a C compiler.
 - **Zed, Yazi, bat, eza:** personal fonts, themes, and application settings
-  live in their config directories. Theme assets may require separate installation.
+  live in their config directories. chezmoi renders the theme files locally.
   Yazi uses the current `[mgr]` table and `%s` opener arguments (Yazi 26+),
   preserving default file-opening rules and supporting Neovim on Unix and Windows.
-  Run `ya pkg install` after applying to install its locked Catppuccin flavor.
   Zed uses the ty/Ruff Python toolchain and organizes imports before Ruff formatting.
 - **Fonts:** Maple Mono NF CN, with a JetBrains Mono fallback on Unix.
+
+### Pulse colors
+
+Rex uses its built-in **Merino Dark** palette. Windows Terminal and the
+terminals in Neovim and Zed share the same [16 ANSI colors](home/.chezmoitemplates/merino.json).
+Keep truecolor enabled so the editor, prompt and diff views can use Pulse.
+Edit `[palettes.pulse]` in [starship.toml](home/dot_config/starship.toml) and run
+`chezmoi apply`. Templates read the colors even on machines with Starship
+disabled. Existing Fish and PowerShell sessions need a fresh shell.
+The fzf defaults respect local `FZF_DEFAULT_OPTS`, `FZF_DEFAULT_OPTS_FILE` and
+`NO_COLOR`. Narrow Neovim windows prioritize the file and diagnostics.
+
+| Client | Activation |
+| --- | --- |
+| Rex | Choose Merino Dark in Themes and Maple Mono NF CN in Typography. Leave “Force theme palette for text” off where available. |
+| Windows Terminal, Zed | Reopen after applying. The Windows Terminal fallback retains its old schemes. |
+| Codex | Run `/theme` and choose Pulse for fenced code and diffs. |
+| Claude Code | Run `/theme` and choose Pulse for the interface and diffs. |
+
+The optional `~/.config/rex/themes/Pulse.itermcolors` file keeps Merino’s
+16 colors with a cyan cursor and dark blue selection. To preview or download
+it from a remote Linux block, run `ropen ~/.config/rex/themes/Pulse.html`.
+No import is needed with the built-in theme.
+
+The `codex` and `rex` groups only ship themes. AI theme selections, login
+data and Rex client preferences stay local. If you use a custom AI config
+directory, copy the theme to its `themes` subdirectory. Before opting out,
+select a built-in theme in the client.
+
+bat, delta, Yazi and Codex use the same [TextMate theme](home/.chezmoitemplates/Pulse.tmTheme).
+A full apply rebuilds the bat cache when the theme changes. After a cache
+reset or a files-only apply, run `bat cache --build` and check
+`bat --list-themes` and `delta --list-syntax-themes` for Pulse.
+Yazi needs no theme download. Old local flavors can remain unused.
 
 ### Pulse prompt
 

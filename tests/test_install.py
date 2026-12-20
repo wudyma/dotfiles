@@ -215,9 +215,11 @@ class InstallerTests(unittest.TestCase):
             if not path.startswith(".config/fish/"):
                 self.assertEqual((self.user_dir / path).read_bytes(), content)
 
-    @unittest.skipUnless(shutil.which("chezmoi") and shutil.which("delta"), "requires chezmoi and delta")
+    @unittest.skipUnless(all(shutil.which(c) for c in ("chezmoi", "delta", "bat")), "requires chezmoi, delta and bat")
     def test_delta_uses_bat_theme_and_preserves_patch_lines(self):
-        (self.bin / "delta").symlink_to(shutil.which("delta"))
+        for command in ("delta", "bat"):
+            (self.bin / command).symlink_to(shutil.which(command))
+        self.env["XDG_CACHE_HOME"] = str(self.user_dir / ".cache")
         self.env["XDG_CONFIG_HOME"] = str(self.user_dir / ".config")
         self.run_install("--links-only")
         env = dict(self.env, GIT_CONFIG_NOSYSTEM="1", COLORTERM="truecolor")
@@ -231,6 +233,9 @@ class InstallerTests(unittest.TestCase):
 
         self.assertEqual(setting("core.pager"), "delta")
         theme = setting("delta.syntax-theme")
+        self.assertEqual(theme, "Pulse")
+        themes = subprocess.check_output(["delta", "--list-syntax-themes"], env=env, text=True)
+        self.assertIn(theme, themes)
         self.assertIn(f'--theme="{theme}"', (self.user_dir / ".config/bat/config").read_text())
         config = (self.user_dir / ".config/lazygit/config.yml").read_text()
         self.assertIn("delta --paging=never", config)
@@ -238,6 +243,10 @@ class InstallerTests(unittest.TestCase):
         colored = subprocess.check_output(setting("interactive.diffFilter").split(),
                                           input=patch, env=env, cwd=self.user_dir, text=True)
         self.assertIn("\x1b[", colored)
+        self.assertIn("48;2;17;37;31", colored)
+        self.assertIn("48;2;40;27;36", colored)
+        self.assertIn("48;2;32;83;67", colored)
+        self.assertIn("48;2;98;48;63", colored)
         self.assertEqual(re.sub(r"\x1b\[[0-9;]*[mK]", "", colored), patch)
 
     def test_plugins_dry_run_does_not_write_or_download(self):

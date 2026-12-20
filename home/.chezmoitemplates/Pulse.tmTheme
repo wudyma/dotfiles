@@ -1,0 +1,37 @@
+{{- $p := (include "dot_config/starship.toml" | fromToml).palettes.pulse -}}
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>name</key><string>Pulse</string>
+  <key>settings</key>
+  <array>
+    <dict>
+      <key>settings</key>
+      <dict>
+        <key>background</key><string>{{ $p.surface }}</string>
+        <key>foreground</key><string>{{ $p.text }}</string>
+        <key>caret</key><string>{{ $p.signal }}</string>
+        <key>lineHighlight</key><string>{{ $p.panel }}</string>
+        <key>selection</key><string>{{ $p.selection }}</string>
+      </dict>
+    </dict>
+    {{- range $scope, $color := dict
+      "comment, punctuation.definition.comment" $p.comment
+      "keyword, storage, entity.name.tag, constant.language" $p.branch
+      "keyword.operator, punctuation, variable" $p.text
+      "string, punctuation.definition.string, constant.other.symbol, markup.inserted" $p.added
+      "constant.numeric, constant.character.escape, markup.changed" $p.warm
+      "entity.name.function, variable.function, support.function, markup.heading" $p.blue
+      "entity.name.type, entity.name.class, support.type, support.class, entity.other.attribute-name, variable.parameter, markup.underline.link" $p.path
+      "variable.language, keyword.control.import, storage.modifier" $p.branch
+      "invalid, markup.deleted" $p.alert
+    }}
+    <dict>
+      <key>scope</key><string>{{ $scope }}</string>
+      <key>settings</key><dict><key>foreground</key><string>{{ $color }}</string></dict>
+    </dict>
+    {{- end }}
+  </array>
+</dict>
+</plist>

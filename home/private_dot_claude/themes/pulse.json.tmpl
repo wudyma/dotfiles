@@ -1,0 +1,34 @@
+{{- $p := (include "dot_config/starship.toml" | fromToml).palettes.pulse -}}
+{
+  "name": "Pulse",
+  "base": "dark",
+  "overrides": {
+    "claude": "{{ $p.path }}",
+    "text": "{{ $p.text }}",
+    "inverseText": "{{ $p.surface }}",
+    "inactive": "{{ $p.comment }}",
+    "subtle": "{{ $p.line }}",
+    "suggestion": "{{ $p.path }}",
+    "permission": "{{ $p.warm }}",
+    "remember": "{{ $p.muted }}",
+    "success": "{{ $p.added }}",
+    "error": "{{ $p.alert }}",
+    "warning": "{{ $p.warm }}",
+    "merged": "{{ $p.branch }}",
+    "promptBorder": "{{ $p.signal }}",
+    "planMode": "{{ $p.branch }}",
+    "autoAccept": "{{ $p.warm }}",
+    "bashBorder": "{{ $p.added }}",
+    "ide": "{{ $p.path }}",
+    "diffAdded": "{{ $p.plus }}",
+    "diffRemoved": "{{ $p.minus }}",
+    "diffAddedDimmed": "{{ $p.panel }}",
+    "diffRemovedDimmed": "{{ $p.panel }}",
+    "diffAddedWord": "{{ $p.plus_word }}",
+    "diffRemovedWord": "{{ $p.minus_word }}",
+    "userMessageBackground": "{{ $p.panel }}",
+    "userMessageBackgroundHover": "{{ $p.selection }}",
+    "selectionBg": "{{ $p.selection }}",
+    "composerSidebarBackground": "{{ $p.panel }}"
+  }
+}

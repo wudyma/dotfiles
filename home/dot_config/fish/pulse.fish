@@ -50,7 +50,7 @@ function fish_right_prompt
 end
 
 function starship_transient_prompt_func
-    set_color 899eb4
+    set -q __pulse_history_color; and set_color $__pulse_history_color
     if set -q PULSE_HOST
         printf '@%s ' (prompt_hostname)
     end
@@ -59,7 +59,7 @@ function starship_transient_prompt_func
     else
         printf '%s ' (path basename "$PWD")
     end
-    set_color 618ca8
+    set -q __pulse_line_color; and set_color $__pulse_line_color
     printf '› '
     set_color normal
 end

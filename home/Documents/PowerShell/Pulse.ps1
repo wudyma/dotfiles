@@ -35,7 +35,7 @@ function Invoke-Starship-PreCommand {
 function Invoke-Starship-TransientFunction {
     $leaf = if ($PWD.Path -eq $HOME) { '~' } else { Split-Path -Leaf $PWD.Path }
     $prefix = if ($env:PULSE_HOST) { '@' + [Environment]::MachineName.Split('.')[0] + ' ' }
-    "`e[38;2;137;158;180m$prefix$leaf `e[38;2;97;140;168m› `e[0m"
+    "$PulseHistoryColor$prefix$leaf ${PulseLineColor}› `e[0m"
 }
 
 if (Get-Command Enable-TransientPrompt -ErrorAction SilentlyContinue) { Enable-TransientPrompt }
