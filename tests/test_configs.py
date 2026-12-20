@@ -72,6 +72,7 @@ class ConfigTests(unittest.TestCase):
                        STARSHIP_CONFIG=str(REPO / 'home/dot_config/starship.toml'),
                        GIT_CONFIG_GLOBAL='/dev/null', GIT_CONFIG_NOSYSTEM='1',
                        SSH_CONNECTION='127.0.0.1 12345 127.0.0.1 22', TERM='xterm-256color')
+            env.pop('PULSE_HOST', None)
 
             def run(*command):
                 return subprocess.run(command, cwd=root, env=env, capture_output=True,
@@ -83,16 +84,77 @@ class ConfigTests(unittest.TestCase):
             run('git', 'checkout', '--detach', '-q', 'HEAD')
             commit = run('git', 'rev-parse', 'HEAD').stdout.strip()
             (root / '.git/MERGE_HEAD').write_text(commit + '\n')
-            result = run('starship', 'prompt', '--cmd-duration', '65000')
+            result = run('starship', 'prompt', '--cmd-duration', '12000')
             plain = re.sub(r'\x1b\[[0-9;]*m', '', result.stdout)
             self.assertIn('@' + socket.gethostname().split('.')[0], plain)
             self.assertIn(commit[:7], plain)
             self.assertIn('MERGING', plain)
-            self.assertIn('in 1m', plain)
+            self.assertIn('12s', plain)
             self.assertEqual(result.stderr, '')
             for name in ('SSH_CONNECTION', 'SSH_CLIENT', 'SSH_TTY'):
                 env.pop(name, None)
             self.assertEqual(run('starship', 'module', 'hostname').stdout, '')
+
+    @unittest.skipUnless(all(shutil.which(c) for c in ('fish', 'starship', 'chezmoi')),
+                         'Fish, Starship and chezmoi are required')
+    def test_pulse_fish_prompt(self):
+        with tempfile.TemporaryDirectory(prefix='pulse test ') as temporary:
+            root = Path(temporary)
+            config = root / '.config'
+            (config / 'fish').mkdir(parents=True)
+            (config / 'starship').mkdir()
+            env = dict(os.environ, HOME=temporary, XDG_CONFIG_HOME=str(config),
+                       XDG_CACHE_HOME=str(root / 'cache'), TERM='xterm-256color',
+                       TERM_PROGRAM='rex', VIRTUAL_ENV='/example/py312', DOTFILES_SKIP_PDFJS='1')
+            for name in ('SSH_CONNECTION', 'SSH_CLIENT', 'SSH_TTY', 'STARSHIP_CONFIG',
+                         'PULSE_HOST', 'PULSE_GAP', 'STARSHIP_CACHE'):
+                env.pop(name, None)
+            subprocess.run(['chezmoi', '--source', str(REPO), '--no-tty', 'apply',
+                            str(config / 'starship.toml'), str(config / 'starship/pulse-narrow.toml'),
+                            str(config / 'fish/pulse.fish')], env=env, cwd=root, check=True)
+
+            def render(command, cols=96, lines=24, platform='Linux'):
+                script = r'''
+                    set -l platform $argv[1]
+                    starship init fish | source
+                    source "$__fish_config_dir/pulse.fish"
+                    set -g COLUMNS $argv[2]
+                    set -g LINES $argv[3]
+                    set -g CMD_DURATION 12500
+                    emit fish_postexec "$argv[4]"
+                    false
+                    fish_prompt
+                    echo LEFT_END
+                    fish_right_prompt
+                    echo RIGHT_END
+                    fish_prompt --final-rendering
+                    test "$CMD_DURATION" = 12500; and not set -q STARSHIP_CONFIG
+                '''
+                result = subprocess.run(['fish', '--no-config', '-i', '-c', script, platform,
+                                         str(cols), str(lines), command], env=env, cwd=root,
+                                        capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(result.stderr, '')
+                plain = re.sub(r'\x1b\[[0-9;]*[mJ]', '', result.stdout)
+                left, rest = plain.split('LEFT_END\n')
+                right, history = rest.split('RIGHT_END\n')
+                return left, right, history
+
+            host = '@' + socket.gethostname().split('.')[0]
+            left, _, history = render('codex exec test')
+            self.assertTrue(left.startswith('\n◆  ' + host), left)
+            self.assertIn('py312  12s  ×1\n╰❯ ', left)
+            self.assertEqual(history, host + ' ~ › ')
+            for command in ('nvim app.py', 'codex', 'claude', 'cmg'):
+                left, _, _ = render(command, platform='Darwin')
+                self.assertTrue(left.startswith('◇  ~'), left)
+                self.assertNotIn('12s', left)
+                self.assertNotIn(host, left)
+            left, right, _ = render('uv run pytest', cols=48, lines=18)
+            self.assertTrue(left.startswith('◆'), left)
+            self.assertNotIn('py312', left)
+            self.assertIn('py312', right)
+            self.assertIn('×1\n╰❯ ', left)
 
     @unittest.skipUnless(shutil.which('nvim'), 'Neovim is not installed')
     def test_neovim_clipboard_selection(self):

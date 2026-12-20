@@ -154,4 +154,7 @@ if type -q zoxide
 end
 if type -q starship
     starship init fish | source
+    if not set -q STARSHIP_CONFIG; and test -f "$config_dir/../starship/pulse-narrow.toml"; and functions -q enable_transience
+        source "$config_dir/pulse.fish"
+    end
 end
