@@ -9,6 +9,11 @@ header { background:#fcfdff; padding:9px 16px; border-bottom:1px solid #ced6df; 
 #signal[data-state=frozen] { background:#6172bd }
 #status { color:#536580; font-size:12px }
 #name { min-width:0; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; flex:1; margin-left:8px }
+#download { display:inline-flex; align-items:center; flex:none; gap:6px; padding:0 11px; height:34px;
+  border-radius:7px; background:#e8f1fc; color:#18569a; text-decoration:none; font-size:13px; font-weight:600 }
+#download[hidden] { display:none }
+#download:hover, #download:focus-visible { background:#d8e8fc }
+#download:focus-visible { outline:2px solid #326eb4; outline-offset:2px }
 nav { font-variant-numeric:tabular-nums; white-space:nowrap }
 button,input { color:inherit; background:transparent; border:1px solid transparent; height:32px; text-align:center; border-radius:6px }
 button { min-width:32px; font-size:21px; cursor:pointer }
@@ -36,7 +41,8 @@ body:has(> .markdown) { display:block; height:auto }
 .markdown math[display=block] { margin:1em auto; overflow:auto }
 @media(max-width:680px) {
   header { flex-wrap:wrap; gap:4px; padding:6px 10px }
-  nav { width:100%; justify-content:center; gap:4px }
-  #status { max-width:75% }
+  nav { order:1; width:100%; justify-content:center; gap:4px }
+  #status { max-width:42% }
+  #download { height:40px; padding:0 9px }
   .markdown { margin:0 }
 }

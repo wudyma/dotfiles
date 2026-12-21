@@ -152,6 +152,12 @@ async function render(info) {
   requested = info.version
   const id = ++serial, ext = info.main.split('.').pop().replace(/^markdown$/, 'md'), url = info.version+'/'+info.main
   document.title = $('name').textContent = info.name
+  const download = $('download')
+  // Older services may still be running when the viewer assets are updated.
+  download.href = info.download || url
+  download.download = info.name
+  download.title = '下载原件 · ' + info.name
+  download.hidden = false
   status(first ? '载入中' : '更新中')
   try {
     if (ext === 'pdf') await renderPDF(url,id)
@@ -191,7 +197,7 @@ async function render(info) {
     if (id !== serial) return
     requested = null
     status('暂时无法显示，等待文件更新')
-    if (first) main.textContent = '请检查文件是否完整。加密 PDF 请用 ropen 打开。'
+    if (first) main.textContent = '请检查文件是否完整。也可以下载原件，在本地打开。'
   }
 }
 const events = new EventSource('events')

@@ -16,7 +16,7 @@ import subprocess
 import sys
 import threading
 import time
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -50,6 +50,14 @@ def signature(st):
     if not stat.S_ISREG(st.st_mode):
         raise ValueError("Expected a regular file")
     return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
+
+
+def attachment(name):
+    # Keep the header ASCII and supply the original Unicode basename to browsers.
+    name = re.sub(r"[\x00-\x1f\x7f-\x9f/\\\u202a-\u202e\u2066-\u2069]", "_", name)
+    fallback = re.sub(r"[^A-Za-z0-9._ -]", "_", name)
+    encoded = quote(name, safe="")
+    return f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{encoded}"
 
 
 def safe_read(file, expected):
@@ -124,7 +132,8 @@ class Document:
                 time.sleep(1)
 
     def info(self):
-        return dict(version=self.current[0], name=self.paths[self.main].name, main=self.main,
+        version = self.current[0]
+        return dict(version=version, name=self.paths[self.main].name, main=self.main, download="download/" + version,
                     live=self.live, status=self.status)
 
 
@@ -206,24 +215,34 @@ class Handler(BaseHTTPRequestHandler):
             if not slash or token not in self.server.listing.paths:
                 return self.send_error(404)
             route = route or "viewer.html"
-            if route in ("state", "events") or re.fullmatch(r"[a-f0-9]{16}/[^/]+", route):
-                try:
-                    doc = self.server.listing.get(token)
-                except (ValueError, OSError, subprocess.SubprocessError):
-                    if route == "events":
-                        self.send_response(200)
-                        self.send_header("Content-Type", "text/event-stream")
-                        self.send_header("Cache-Control", "no-store")
-                        self.end_headers()
-                        if self.command != "HEAD":
-                            self.wfile.write(b"retry: 3000\n\n")
-                        return
-                    return self.send_error(404)
+        download = re.fullmatch(r"download(?:/([a-f0-9]{16}))?", route)
+        if token and (download or route in ("state", "events") or re.fullmatch(r"[a-f0-9]{16}/[^/]+", route)):
+            try:
+                doc = self.server.listing.get(token)
+            except (ValueError, OSError, subprocess.SubprocessError):
+                if route == "events":
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream")
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    if self.command != "HEAD":
+                        self.wfile.write(b"retry: 3000\n\n")
+                    return
+                return self.send_error(404)
         if route == "events":
             return self.events(doc, token)
         mime = mimetypes.guess_type(route)[0] or "application/octet-stream"
         policy = SHELL_CSP
-        if route == "state":
+        if download:
+            # The toolbar pins the visible revision. A CLI link follows the latest
+            # complete revision. Neither accepts a client-supplied file path.
+            current, files = doc.current
+            if download[1] and download[1] != current:
+                return self.send_error(404)
+            payload = files[doc.main]
+            mime = "application/octet-stream"
+            policy = "sandbox; default-src 'none'"
+        elif route == "state":
             payload = json.dumps(doc.info()).encode()
             mime = "application/json"
         elif file := static_file(route):
@@ -259,6 +278,8 @@ class Handler(BaseHTTPRequestHandler):
         if partial:
             self.send_header("Content-Range", f"bytes {start}-{end-1}/{size}")
         self.send_header("Content-Type", mime)
+        if download:
+            self.send_header("Content-Disposition", attachment(doc.paths[doc.main].name))
         self.send_header("Content-Length", str(end - start))
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Cache-Control", "private, no-store")
@@ -280,6 +301,7 @@ def serve(path):
         server.prefix = "/" + secrets.token_urlsafe(24) + "/"
         config["url"] = f"http://localhost:{server.server_port}{server.prefix}"
         if doc:
+            config["download_url"] = config["url"] + "download"
             config["version"] = doc.current[0]
         if doc and doc.live:
             threading.Thread(target=doc.monitor, daemon=True).start()
@@ -326,7 +348,7 @@ def start(root, files, args, active):
         raise ValueError("Run chezmoi apply to install PDF.js, then preview --doctor")
     mapping = {name: str(p) for name, p in files.items()}
     for row in active:
-        if not args.snapshot and not row["snapshot"] and row.get("files") == mapping and row.get("url"):
+        if not args.snapshot and not row["snapshot"] and row.get("files") == mapping and row.get("download_url"):
             return row
     return launch(root, dict(files=mapping, file=str(files[main]), snapshot=args.snapshot), args.minutes)
 
@@ -403,6 +425,7 @@ def cli():
     action = parser.add_mutually_exclusive_group()
     for flag in ("--doctor", "--list", "--stop-all", "--link", "--json"):
         action.add_argument(flag, action="store_true")
+    action.add_argument("--download", action="store_true", help="print the private link to download the original file")
     action.add_argument("--stop", metavar="FILE_OR_UNIT")
     args = parser.parse_args()
     if args.doctor:
@@ -412,8 +435,8 @@ def cli():
     manage = args.list or args.stop or args.stop_all
     if bool(args.file) == bool(manage) or not 1 <= args.minutes <= 1440 or (args.page is not None and args.page < 1):
         parser.error("Choose a file OR a management command. Minutes 1–1440, page >= 1.")
-    if args.page and (not args.file or args.file.suffix.lower() != ".pdf"):
-        parser.error("--page requires a PDF")
+    if args.page and (args.download or not args.file or args.file.suffix.lower() != ".pdf"):
+        parser.error("--page requires a PDF viewer")
     root = runtime()
     with (root / "lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -433,7 +456,9 @@ def cli():
             parser.error("Use named assets only for HTML and Markdown. rendered.html is reserved.")
         row = start(root, files, args, active)
     url = row["url"] + (f"#page={args.page}" if args.page else "")
-    if args.json:
+    if args.download:
+        print(row["download_url"])
+    elif args.json:
         print(json.dumps({**row, "url": url}, ensure_ascii=False))
     elif not args.link and (os.getenv("REX_BLOCK") or os.getenv("TERM_PROGRAM") == "rex") and shutil.which("rex"):
         if subprocess.run(["rex", "open", url]).returncode:

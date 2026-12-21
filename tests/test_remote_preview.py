@@ -1,11 +1,16 @@
 """Exercise the live viewer without network access or systemd."""
 import importlib.util
+import io
+import json
+from http.client import parse_headers
 from pathlib import Path
 import shutil
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+from urllib.parse import quote
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "home/dot_agents/skills/remote-preview/scripts"
 spec = importlib.util.spec_from_file_location("remote_live", SCRIPTS / "live.py")
@@ -30,6 +35,80 @@ class ViewerTests(unittest.TestCase):
 
     def doc(self, file, *assets):
         return live.Document({"snapshot": False, "files": live.entries(file, assets)})
+
+    def request(self, doc, route, method="GET", headers="", listing=None):
+        # Exercise the actual HTTP parser, routing and headers without a socket.
+        raw = f"{method} /secret/{route} HTTP/1.0\r\n{headers}\r\n".encode()
+        output = io.BytesIO()
+        sock = SimpleNamespace(makefile=lambda *_: io.BytesIO(raw), sendall=output.write)
+        server = SimpleNamespace(doc=doc, listing=listing, prefix="/secret/")
+        live.Handler(sock, ("127.0.0.1", 12345), server)
+        output.seek(0)
+        status = int(output.readline().split()[1])
+        return status, parse_headers(output), output.read()
+
+    def test_download_original_name_bytes_and_ranges(self):
+        doc = self.doc(self.pdf)
+        status, headers, body = self.request(doc, doc.info()["download"])
+        self.assertEqual((status, body), (200, self.pdf.read_bytes()))
+        self.assertEqual(headers["Content-Type"], "application/octet-stream")
+        self.assertIn("no-store", headers["Cache-Control"])
+        self.assertTrue(headers["Content-Disposition"].startswith("attachment;"))
+        self.assertIn("filename*=UTF-8''" + quote(self.pdf.name), headers["Content-Disposition"])
+        _, inline, _ = self.request(doc, doc.info()["version"] + "/" + doc.main)
+        self.assertNotIn("Content-Disposition", inline)
+        status, head, empty = self.request(doc, "download", "HEAD")
+        self.assertEqual((status, int(head["Content-Length"]), empty), (200, len(body), b""))
+        status, partial, chunk = self.request(doc, "download", headers="Range: bytes=1-3\r\n")
+        self.assertEqual((status, chunk), (206, body[1:4]))
+        self.assertEqual(partial["Content-Range"], f"bytes 1-3/{len(body)}")
+        self.assertEqual(self.request(doc, "download", headers="Range: bytes=999-\r\n")[0], 416)
+        header = live.attachment('file"\r\nX-Test: 1\\name.txt')
+        self.assertNotRegex(header, r'[\r\n\\]')
+        self.assertEqual(header.count('"'), 2)
+
+    def test_download_live_and_frozen_revisions(self):
+        doc = self.doc(self.pdf)
+        snapshot = live.Document({"snapshot": True, "files": live.entries(self.pdf, [])})
+        original = self.pdf.read_bytes()
+        pinned = doc.info()["download"]
+        self.pdf.write_bytes(b"%PDF-incomplete")
+        with self.assertRaises(ValueError):
+            doc.refresh(doc.stat())
+        self.assertEqual(self.request(doc, pinned)[2], original)
+        self.pdf.write_bytes(b"%PDF-1.7\nsecond\n%%EOF")
+        doc.refresh(doc.stat())
+        self.assertEqual(self.request(doc, pinned)[0], 404)
+        self.assertEqual(self.request(doc, "download")[2], self.pdf.read_bytes())
+        self.assertEqual(self.request(snapshot, "download")[2], original)
+
+    def test_download_listing_is_scoped_to_one_entry(self):
+        listing = live.Listing({"file": str(self.root), "listing": {self.pdf.name: "one"}})
+        with patch.object(live.threading, "Thread"):
+            for route in ("download", "unknown/download", "one/download/../other", "one/download/a.css"):
+                self.assertEqual(self.request(None, route, listing=listing)[0], 404)
+            self.assertFalse(listing.opened)
+            status, _, body = self.request(None, "one/download", listing=listing)
+            self.assertEqual((status, body), (200, self.pdf.read_bytes()))
+            self.assertEqual(self.request(None, "one/" + listing.get("one").info()["download"],
+                                          listing=listing)[2], body)
+
+    def test_download_cli_and_json_reuse_the_viewer(self):
+        url = "http://localhost:9999/secret/"
+        row = dict(url=url, download_url=url + "download", snapshot=False,
+                   files={"preview.txt": str(self.root / "example.txt")})
+        file = self.root / "example.txt"
+        file.write_text("text")
+        for flag in ("--download", "--json"):
+            with patch.object(live, "runtime", return_value=self.root), \
+                    patch.object(live, "registry", return_value=[row]), \
+                    patch.object(sys, "argv", ["preview", flag, str(file)]), \
+                    patch.object(sys, "stdout", new_callable=io.StringIO) as out:
+                live.cli()
+                if flag == "--download":
+                    self.assertEqual(out.getvalue().strip(), row["download_url"])
+                else:
+                    self.assertEqual(json.loads(out.getvalue()), row)
 
     def test_partial_and_replace(self):
         doc = self.doc(self.pdf)
@@ -63,6 +142,8 @@ class ViewerTests(unittest.TestCase):
         folder.mkdir()
         (folder / "a.css").write_text("p{}")
         doc = self.doc(html, "assets/a.css")
+        self.assertEqual(self.request(doc, "download")[2], html.read_bytes())
+        self.assertEqual(self.request(doc, "download/assets/a.css")[0], 404)
         self.assertEqual(set(doc.current[1]), {"preview.html", "assets/a.css"})
         with self.assertRaises(ValueError):
             self.doc(html, "../outside.css")
@@ -123,6 +204,8 @@ class ViewerTests(unittest.TestCase):
     def test_math_and_html(self):
         md = self.root / "notes.markdown"
         md.write_text("$$a^2+b^2$$\n\n<script>test()</script>")
-        html = self.doc(md).current[1]["rendered.html"]
+        doc = self.doc(md)
+        self.assertEqual(self.request(doc, "download")[2], md.read_bytes())
+        html = doc.current[1]["rendered.html"]
         self.assertIn(b"<math", html)
         self.assertNotIn(b"<script>", html)

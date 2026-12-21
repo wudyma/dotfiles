@@ -1,4 +1,4 @@
 interface:
   display_name: "远程文件预览"
-  short_description: "在 Rex 终端和聊天中点击文件名，实时预览 PDF、Markdown、HTML 和图片"
+  short_description: "在 Rex 和聊天中实时预览 PDF、Markdown、HTML 和图片，按需下载原件"
   default_prompt: "使用 $remote-preview 把这个文件的真实文件名做成可点击的实时预览链接。"

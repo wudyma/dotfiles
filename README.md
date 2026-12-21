@@ -338,6 +338,13 @@ refreshes the viewer. Use `preview --page 3 report.pdf`, `preview --snapshot rep
 `preview --link report.pdf`, `preview --list`, or `preview --stop report.pdf`.
 Only named assets are served, for example `preview index.html --asset site.css`.
 The hostname stays on loopback. Treat links as private until expiry.
+Select **下载原件** in the viewer to save the original file, including previews
+opened from `pls`. Markdown downloads keep the source text. HTML downloads
+include only the entry file. Run `preview --download report.pdf` to print a
+direct download link to the latest complete version, or add `--snapshot` to
+freeze it. `preview --json` returns both `url` and `download_url` with the same
+expiry. Stopping the preview revokes both links.
+
 Use `ropen report.pdf` to download and open a copy on the client. In interactive
 Rex sessions on Linux, Fish and Zsh also accept `open`. Files at least 100 MiB
 require confirmation in a terminal. The CLI prompts only when it has a TTY.
