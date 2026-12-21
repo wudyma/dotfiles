@@ -1,0 +1,2 @@
+# Login shells also need Homebrew when running a non-interactive command.
+source "$ZDOTDIR/homebrew.zsh"

@@ -3,7 +3,31 @@
   {{- $roots = concat $roots (get $.toolPaths $tool | default list) -}}
 {{- end -}}
 {{- $plan := dict -}}
+{{- /* Older checkouts deployed these four files directly under HOME. Match only
+       the published contents (304dd69 and 65d8e48), even if Zsh stays enabled. */ -}}
+{{- if ne .chezmoi.os "windows" -}}
+  {{- $legacy := dict
+      ".zprofile" (list "e3bb7e06f12527b1db199e685e04a4c1a7e6d267e51ef1b999da4750f4673841")
+      ".zshrc" (list "b496decdd3d5a34cd9c101c7940690ef218c9bb1c840ca0703875e27478c3f49"
+                     "2de87fbb97933b69680f5c1bed82b33bbeb3bc3df3f466e612ee5cde1a29d072")
+      ".zshrc.linux" (list "ca0ea79187f66170b5997fa74785fc4fa242865c410b0a3a3b5b41ef7fb02ccb")
+      ".zshrc.macos" (list "e92c34811541bbf979111d153a93320a858f2aa009da51a5b456dcf9a5451331") -}}
+  {{- range $path, $versions := $legacy -}}
+    {{- $file := joinPath $.chezmoi.destDir $path -}}
+    {{- with lstat $file -}}
+      {{- if eq .type "file" -}}
+        {{- $hash := sha256sum (include $file) -}}
+        {{- if has $hash $versions -}}
+          {{- $_ := set $plan $path (dict "root" $path "hash" $hash "legacyZsh" true) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
 {{- if $roots -}}
+  {{- /* A disabled shell owns its whole directory, including any disabled hooks.
+         Sorting puts the parent before its children regardless of option order. */ -}}
+  {{- $roots = sortAlpha (uniq $roots) -}}
   {{- /* Render without tool opt-outs, keeping platform rules and template expansion.
          The outer apply holds the real state lock. Dump only needs a read-only view. */ -}}
   {{- $data := dict "chezmoi" (dict "os" .chezmoi.os) "disabledTools" (list) "skipPdfAssets" true -}}
@@ -36,8 +60,14 @@
 
     {{- $file := joinPath $.chezmoi.destDir $path -}}
     {{- with lstat $file -}}
-      {{- if and (eq .type "file") (eq $entry.type "file") (eq (include $file) $entry.contents) -}}
-        {{- $_ := set $plan $path (dict "root" $root "hash" (sha256sum $entry.contents)) -}}
+      {{- if and (eq .type "file") (eq $entry.type "file") -}}
+        {{- $contents := include $file -}}
+        {{- /* A machine disabling Zsh during the upgrade can still have the 304dd69 hook. */ -}}
+        {{- $oldHook := and (eq $path ".config/zsh/fzf.zsh")
+              (eq (sha256sum $contents) "6dba35293e6393fe3ad4a709b35afb0bd62c2c147707b89720eb0071e2c02237") -}}
+        {{- if or (eq $contents $entry.contents) $oldHook -}}
+          {{- $_ := set $plan $path (dict "root" $root "hash" (sha256sum $contents)) -}}
+        {{- end -}}
       {{- else if and (eq $.chezmoi.os "windows") (eq .type "symlink") (eq $entry.type "symlink") -}}
         {{- $_ := set $plan $path (dict "root" $root "link" $entry.linkname) -}}
       {{- end -}}

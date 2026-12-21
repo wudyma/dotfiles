@@ -38,15 +38,16 @@ class ShellTests(unittest.TestCase):
         self.config = self.root / 'config'
         shutil.copytree(REPO / 'home/dot_config/fish', self.config / 'fish',
                         ignore=shutil.ignore_patterns('fish_variables', 'config-local.fish', '__pycache__'))
-        shutil.copytree(REPO / 'home/dot_config/zsh', self.root / '.config/zsh')
-        (self.root / 'zsh').mkdir()
-        for src in (REPO / 'home').glob('dot_z*'):
-            shutil.copyfile(src, self.root / 'zsh' / src.name.replace('dot_', '.', 1))
+        self.zsh = self.root / '.config/zsh'
+        self.zsh.mkdir(parents=True)
+        shutil.copyfile(REPO / 'home/dot_zshenv', self.root / '.zshenv')
+        for src in (REPO / 'home/dot_config/zsh').iterdir():
+            if src.is_file() and src.name != 'local.zsh':
+                shutil.copyfile(src, self.zsh / src.name.replace('dot_', '.', 1))
         # Isolate optional-tool tests from Homebrew installed on the test machine.
         for name in ('config-macos.fish', 'config-linux.fish'):
             (self.config / 'fish' / name).write_text('# platform fixture\n')
-        for name in ('.zshrc.macos', '.zshrc.linux'):
-            (self.root / 'zsh' / name).write_text('# platform fixture\n')
+        (self.zsh / 'homebrew.zsh').write_text('# Homebrew fixture\n')
         self.bin = self.root / 'bin'
         self.bin.mkdir()
         self.marker = self.root / 'unexpected'
@@ -58,8 +59,9 @@ class ShellTests(unittest.TestCase):
                         XDG_DATA_HOME=str(self.root / 'data'), XDG_CACHE_HOME=str(self.root / 'cache'),
                         PATH=f'{self.bin}:/usr/bin:/bin', TERM='screen-256color',
                         LANG='C', LC_CTYPE='C',
-                        DOTFILES_TEST_MARKER=str(self.marker), ZDOTDIR=str(self.root / 'zsh'))
-        for name in ('ZSH', 'ZSH_CUSTOM', 'BASH_ENV', 'ENV', 'TMUX', 'CI', 'LC_ALL'):
+                        DOTFILES_TEST_MARKER=str(self.marker), ZDOTDIR=str(self.zsh),
+                        XDG_STATE_HOME=str(self.root / 'state'))
+        for name in ('ZSH', 'ZSH_CUSTOM', 'ZSH_CACHE_DIR', 'ZSH_COMPDUMP', 'HISTFILE', 'BASH_ENV', 'ENV', 'TMUX', 'CI', 'LC_ALL'):
             self.env.pop(name, None)
 
     def run_shell(self, shell, code, interactive=False):
@@ -76,7 +78,7 @@ class ShellTests(unittest.TestCase):
     def test_shell_syntax(self):
         for shell, paths in (
             ('fish', list((REPO / 'home/dot_config/fish').rglob('*.fish'))),
-            ('zsh', list((REPO / 'home').glob('dot_z*')) + list((REPO / 'home/dot_config/zsh').glob('*.zsh')) + [REPO / 'home/create_dot_zshrc.local']),
+            ('zsh', [self.root / '.zshenv', *self.zsh.iterdir()]),
         ):
             executable = shutil.which(shell)
             if not executable:
@@ -268,6 +270,43 @@ class ShellTests(unittest.TestCase):
         self.assertEqual((self.root / 'clipboard').read_text(), str(self.root / 'picked directory' / argument))
         self.assertEqual((self.root / 'url').read_text(), 'https://www.google.com/search?q=two+words')
         self.assertFalse(self.marker.exists(), result.stderr)
+
+    @unittest.skipUnless(shutil.which('zsh'), 'requires zsh')
+    def test_zsh_native_startup_and_local_overrides(self):
+        # No pre-set ZDOTDIR or explicit source. -d skips system-wide startup files.
+        env = self.env.copy()
+        env.pop('ZDOTDIR')
+        for name in ('starship', 'zoxide'):
+            (self.bin / name).unlink()
+        (self.zsh / 'homebrew.zsh').write_text('(( ++brew_count ))\n')
+        (self.root / '.zshrc.local').write_text('export EDITOR=legacy\n')
+        (self.zsh / 'local.zsh').write_text('export EDITOR=local\n')
+
+        def run(flags):
+            return subprocess.check_output(
+                ['zsh', flags, 'print -r -- "$ZDOTDIR|${brew_count:-0}|${EDITOR:-unset}|${+functions[cm]}"'],
+                cwd=self.root, env=env, text=True, timeout=10).strip()
+
+        env.pop('EDITOR', None)
+        self.assertEqual(run('-dc'), f'{self.zsh}|0|unset|0')
+        self.assertEqual(run('-dlc'), f'{self.zsh}|1|unset|0')
+        for flags in ('-dic', '-dlic'):
+            self.assertEqual(run(flags), f'{self.zsh}|1|local|1')
+        (self.zsh / 'local.zsh').unlink()
+        self.assertEqual(run('-dic'), f'{self.zsh}|1|legacy|1')
+        self.assertFalse(self.marker.exists())
+
+    def test_zsh_new_omz_uses_data_and_state_directories(self):
+        for name in ('starship', 'zoxide'):
+            (self.bin / name).unlink()
+        omz = self.root / 'data/oh-my-zsh'
+        omz.mkdir(parents=True)
+        (omz / 'oh-my-zsh.sh').write_text('print -r -- "$ZSH|$HISTFILE|$ZSH_COMPDUMP"\n')
+        result = self.run_shell('zsh', 'source "$ZDOTDIR/.zshrc"', interactive=True)
+        self.assertTrue(result.stdout.startswith(
+            f'{omz}|{self.root}/state/zsh/history|{self.root}/cache/oh-my-zsh/.zcompdump-'), result.stdout)
+        self.assertTrue((self.root / 'state/zsh').is_dir())
+        self.assertFalse((self.root / '.oh-my-zsh').exists())
 
     def test_zsh_without_omz_starts_offline(self):
         for name in ('starship', 'zoxide'):

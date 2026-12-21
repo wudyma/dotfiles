@@ -1,0 +1,2 @@
+# Let Zsh find its login and interactive configuration without exporting to children.
+ZDOTDIR="$HOME/.config/zsh"

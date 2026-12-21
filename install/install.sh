@@ -340,7 +340,10 @@ post_install() {
 # No shell startup file downloads code. Bootstrap is always explicit.
 install_plugins() {
     header "Installing Oh My Zsh and its plugins"
-    local omz_dir="${ZSH:-$HOME/.oh-my-zsh}"
+    local omz_dir="${ZSH:-${XDG_DATA_HOME:-$HOME/.local/share}/oh-my-zsh}"
+    if [[ -z ${ZSH:-} && ! -d "$omz_dir" && -d "$HOME/.oh-my-zsh" ]]; then
+        omz_dir="$HOME/.oh-my-zsh"
+    fi
     local custom_dir="${ZSH_CUSTOM:-$omz_dir/custom}"
     clone_plugin https://github.com/ohmyzsh/ohmyzsh.git "$omz_dir" 3f84a2ae4ab63343890ff90efca6d18b7292dd0f
     clone_plugin https://github.com/zsh-users/zsh-autosuggestions.git "$custom_dir/plugins/zsh-autosuggestions" 85919cd1ffa7d2d5412f6d3fe437ebdbeeec4fc5

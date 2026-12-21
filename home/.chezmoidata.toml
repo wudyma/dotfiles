@@ -1,6 +1,6 @@
 # Destination paths for per-machine opt-outs in chezmoi.toml.
 [toolPaths]
-zsh = [".zprofile", ".zshrc", ".zshrc.linux", ".zshrc.macos", ".config/zsh"]
+zsh = [".zshenv", ".config/zsh"]
 fish = [".config/fish"]
 starship = [".config/starship", ".config/starship.toml"]
 git = [".gitconfig"]

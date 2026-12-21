@@ -40,7 +40,14 @@ withdraw() {
     done
 }
 {{ range $path, $item := $plan -}}
+{{ if and (get $item "legacyZsh") (not (has "zsh" (get $ "disabledTools" | default list))) -}}
+# A scripts-only apply must not retire an active shell's previous entry points.
+if [ -f .zshenv ] && [ -f .config/zsh/.zprofile ] && [ -f .config/zsh/.zshrc ]; then
+    withdraw {{ $path | shellQuote }} {{ $item.root | shellQuote }} {{ $item.hash | shellQuote }}
+fi
+{{ else -}}
 withdraw {{ $path | shellQuote }} {{ $item.root | shellQuote }} {{ $item.hash | shellQuote }}
+{{ end -}}
 {{ end -}}
 {{ if $removePdf -}}
 # JSON dumps cannot preserve arbitrary binary font and CMap bytes. Compare

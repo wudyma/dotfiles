@@ -3,7 +3,8 @@
 # key-bindings.zsh so Tab completion is untouched, matching fish (whose
 # fzf.fish doesn't override Tab). Fall back to `fzf --zsh` (which also
 # installs completion) if the shell dir is absent.
-if [[ -o interactive ]] && command -v fzf >/dev/null 2>&1; then
+# The upstream bindings restore ZLE options, which requires a terminal on stdin.
+if [[ -o interactive && -t 0 ]] && command -v fzf >/dev/null 2>&1; then
     fzf_shell_dir=""
     if [[ -n ${HOMEBREW_PREFIX:-} ]]; then
         fzf_shell_dir="$HOMEBREW_PREFIX/opt/fzf/shell"

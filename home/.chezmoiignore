@@ -1,6 +1,3 @@
-{{ if has "zsh" (get . "disabledTools" | default list) }}
-.zshrc.local
-{{ end }}
 {{ range $tool := get . "disabledTools" | default list }}
 {{/* Accept legacy opt-outs for the retired editor. */}}
 {{ if eq $tool "zed" }}{{ continue }}{{ end }}
@@ -13,8 +10,7 @@
 {{ if eq .chezmoi.os "windows" }}
 # The shared settings.json invokes a Unix-only API key helper.
 .claude/settings.json
-.zprofile
-.zshrc*
+.zshenv
 .config/fish
 .config/ghq/pick
 .config/bat
@@ -40,6 +36,7 @@ Library
 **/__pycache__
 .claude/*.local.json
 .config/fish/config-local.fish
+.config/zsh/local.zsh
 .config/fish/fish_variables
 .config/fish/functions/_*
 .config/nvim/*lock.json

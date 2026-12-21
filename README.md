@@ -195,7 +195,7 @@ pending changes need separate review.
 
 Withdrawal checks each path against the files the repository would currently
 deploy with all tools enabled. Files with different contents, local overrides
-such as `~/.zshrc.local`, history, caches and unrelated files stay in place.
+such as `~/.config/zsh/local.zsh`, history, caches and unrelated files stay in place.
 The check compares contents, so an older deployment can also be left in place.
 A dry run or an apply targeting an unrelated file leaves disabled tools alone.
 
@@ -220,7 +220,7 @@ tests, and documentation outside the deployed tree as the repository grows.
 | Path | Contents |
 |---|---|
 | `home/dot_config/` | Fish, Neovim, Starship, Yazi, bat and eza |
-| `home/dot_z*`, `home/create_dot_zshrc.local` | Zsh startup files and the initial local override |
+| `home/dot_zshenv`, [`home/dot_config/zsh/`](home/dot_config/zsh/) | Zsh entry point, login and interactive startup, optional hooks and local settings example |
 | `home/dot_gitconfig`, `home/private_dot_claude/` | Git configuration and Claude settings |
 | `home/AppData/`, `home/Documents/` | Windows app paths and PowerShell profile |
 | `home/.chezmoiignore`, `home/.chezmoidata.toml` | Platform selection, per-tool paths and unmanaged local state |
@@ -268,6 +268,29 @@ Fish's fzf file preview is limited to 500 lines and uses the plugin's supported
 `fzf_preview_file_cmd`/`fzf_preview_dir_cmd` settings. Zsh loads syntax
 highlighting after fzf, zoxide, and Starship have installed their widgets.
 Long listings show icons only when writing to a terminal.
+
+### Zsh layout and switching shells
+
+The only managed Zsh entry point in the home directory is `~/.zshenv`. It sets
+`ZDOTDIR` to `~/.config/zsh` for the current shell. Zsh reads `.zprofile` there
+for login shells and `.zshrc` for interactive shells. If your terminal already
+exports a different `ZDOTDIR`, Zsh looks there first.
+
+Keep `"zsh"` in `disabledTools` to skip both paths. To use Zsh again, remove
+that entry, run `cm apply`, and start `zsh -l`. Run `cm tools --check` in the
+new shell. The `fzf` and `zoxide` switches still control their own hooks.
+Switching configuration leaves the default login shell unchanged.
+
+On upgrade, a full apply backs up matching old versions of `~/.zprofile`,
+`~/.zshrc`, `~/.zshrc.linux` and `~/.zshrc.macos` under
+`~/.local/state/dotfiles/disabled-*/`. Edited copies and symlinks remain in
+place. Move any custom settings from those files to `~/.config/zsh/local.zsh`
+if you want the new setup to load them.
+
+New Oh My Zsh installations use `$XDG_DATA_HOME/oh-my-zsh` (normally
+`~/.local/share/oh-my-zsh`). Existing `$ZSH` or `~/.oh-my-zsh` installations
+are supported. With Oh My Zsh, new history and completion cache files use
+the XDG state and cache directories. Existing `~/.zsh_history` is reused.
 
 ### Project navigation
 
@@ -331,7 +354,9 @@ honors a relative `% !TeX root = main.tex` directive. Compile separately.
 
 Fish loads `~/.config/fish/config-local.fish`. Copy the adjacent
 `config-local.fish.example` to that path to add machine-specific settings.
-When Zsh is enabled, chezmoi seeds `~/.zshrc.local` and preserves existing contents.
+For Zsh, copy `~/.config/zsh/local.zsh.example` to `~/.config/zsh/local.zsh`.
+If the new file is absent, Zsh still reads an existing `~/.zshrc.local`.
+Both personal files stay outside chezmoi management.
 SSH keys, host definitions and known hosts remain local to each machine.
 
 Git uses `Zheng Ma <zhengma@sjtu.edu.cn>`, stores `ghq` repositories in `~/repos`,

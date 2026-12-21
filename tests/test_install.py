@@ -151,6 +151,10 @@ class InstallerTests(unittest.TestCase):
         tools = tomllib.loads((self.repo / "home/.chezmoidata.toml").read_text())["toolPaths"]
         self.assertEqual([name for name, _, _ in rows], sorted(tools))
         self.assertIn(["fish", "enabled", ".config/fish"], rows)
+        self.assertIn(["zsh", "disabled", ".zshenv, .config/zsh"], rows)
+        for name, _, paths in rows:
+            if name in ("fzf", "zoxide"):
+                self.assertNotIn(".config/zsh", paths)
         self.assertIn(["ghq", "enabled", ".config/ghq"], rows)
         self.assertNotIn("zed", output)  # old disabledTools entries still work
         self.assertIn(["windows-terminal", "skipped", "not applicable on this platform"], rows)
@@ -239,13 +243,68 @@ class InstallerTests(unittest.TestCase):
             self.assertFalse((config_dir / name).exists())
         config.write_text('[data]\ndisabledTools = ["fish"]\n')
         self.run_install("--links-only")
-        self.assertTrue((self.user_dir / ".zshrc").is_file())
+        self.assertTrue((self.user_dir / ".zshenv").is_file())
+        self.assertTrue((config_dir / "zsh/.zshrc").is_file())
+        self.assertEqual(list(self.user_dir.glob(".z*")), [self.user_dir / ".zshenv"])
         self.assertTrue((config_dir / "starship.toml").is_file())
         self.assertFalse((config_dir / "fish").exists())
         config.write_text('[data]\ndisabledTools = ["typo"]\n')
         result = self.run_install("--links-only", success=False)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Unknown disabledTools entry", result.stderr)
+
+    @unittest.skipUnless(shutil.which("chezmoi"), "requires chezmoi")
+    def test_zsh_migration_and_overlapping_tool_switches(self):
+        home = self.user_dir
+        config = home / ".config/chezmoi/chezmoi.toml"
+        config.parent.mkdir(parents=True)
+        self.env.update(XDG_CONFIG_HOME=str(config.parent.parent), XDG_CACHE_HOME=str(home / ".cache"))
+        self.env.pop("ZDOTDIR", None)
+
+        def select(*disabled):
+            config.write_text(f'sourceDir = {json.dumps(str(self.repo))}\n[data]\ndisabledTools = {json.dumps(disabled)}\n')
+
+        def cm(*args):
+            result = subprocess.run(["chezmoi", "--no-tty", *args], cwd=home, env=self.env,
+                                    input="all-overwrite\n", text=True, capture_output=True, timeout=20)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            return result.stdout
+
+        # The old .zprofile and the relocated Homebrew helper have identical bytes.
+        old = (self.repo / "home/dot_config/zsh/homebrew.zsh").read_bytes()
+        (home / ".zprofile").write_bytes(old)
+        (home / ".zshrc").write_text("# personal changes\n")
+        (home / ".zshrc.linux").symlink_to(home / ".zshrc")
+        select()
+        cm("apply", "--include=scripts")
+        self.assertTrue((home / ".zprofile").exists())
+        cm("apply")
+        self.assertFalse((home / ".zprofile").exists())
+        backup, = (home / ".local/state/dotfiles").glob("disabled-*/.zprofile")
+        self.assertEqual(backup.read_bytes(), old)
+        self.assertEqual((home / ".zshrc").read_text(), "# personal changes\n")
+        self.assertTrue((home / ".zshrc.linux").is_symlink())
+        self.assertFalse((home / ".zshrc.local").exists())
+        check = '{{ template "tools" (set . "toolsMode" "check") }}'
+        (home / ".config/zsh/.zshrc").unlink()
+        self.assertIn("missing .config/zsh/.zshrc", cm("execute-template", check))
+        cm("apply")
+        for disabled in (("zoxide", "fzf", "zsh"), ("zsh",)):
+            select(*disabled)
+            cm("apply")
+            self.assertFalse((home / ".zshenv").exists())
+            self.assertFalse((home / ".config/zsh").exists())
+            self.assertTrue((home / ".config/fish/config.fish").is_file())
+            self.assertEqual((home / ".config/fish/fzf.fish").is_file(), "fzf" not in disabled)
+            self.assertRegex(cm("execute-template", check), r"(?m)^zsh +disabled ")
+            select()
+            cm("apply")
+            self.assertTrue((home / ".zshenv").is_file())
+            self.assertTrue((home / ".config/zsh/.zshrc").is_file())
+            self.assertTrue((home / ".config/zsh/fzf.zsh").is_file())
+            self.assertTrue((home / ".config/zsh/zoxide.zsh").is_file())
+            self.assertRegex(cm("execute-template", check), r"(?m)^zsh +enabled ")
+            self.assertEqual(cm("status"), "")
 
     @unittest.skipUnless(shutil.which("chezmoi"), "requires chezmoi")
     def test_withdraw_disabled_tools_and_restore(self):
@@ -255,13 +314,15 @@ class InstallerTests(unittest.TestCase):
         config.write_text('[data]\ndisabledTools = []\n')
         self.run_install("--links-only")
 
-        paths = [".zprofile", ".zshrc", ".zshrc.linux", ".zshrc.macos", ".config/ghq/gitconfig", ".config/ghq/pick",
+        paths = [".zshenv", ".config/zsh/.zprofile", ".config/zsh/.zshrc", ".config/zsh/linux.zsh",
+                 ".config/zsh/homebrew.zsh", ".config/zsh/fzf.zsh", ".config/zsh/zoxide.zsh",
+                 ".config/ghq/gitconfig", ".config/ghq/pick",
                  ".config/starship.toml",
                  ".config/starship/starship.seth.toml", ".config/fish/config.fish"]
         originals = {p: (self.user_dir / p).read_bytes() for p in paths}
-        keep = [".zshrc.local", ".zsh_history", "repos/untouched", ".config/fish/config-linux.fish",
+        keep = [".zshrc.local", ".config/zsh/local.zsh", ".zsh_history", "repos/untouched", ".config/fish/config-linux.fish",
                 ".config/fish/config-local.fish", ".config/fish/fish_variables"]
-        for name in keep[1:]:
+        for name in keep:
             (self.user_dir / name).write_text("personal edits\n")
         personal = {p: (self.user_dir / p).read_bytes() for p in keep}
         # A replaced file and a redirected directory must not be followed.
@@ -340,8 +401,14 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(re.sub(r"\x1b\[[0-9;]*[mK]", "", colored), patch)
 
     def test_plugins_dry_run_does_not_write_or_download(self):
-        self.run_install("--plugins-only", "--dry-run")
+        self.env.pop("ZSH", None)
+        self.env["XDG_DATA_HOME"] = str(self.user_dir / "data")
+        result = self.run_install("--plugins-only", "--dry-run")
+        self.assertIn(str(self.user_dir / "data/oh-my-zsh"), result.stdout)
         self.assertEqual(list(self.user_dir.iterdir()), [])
+        (self.user_dir / ".oh-my-zsh").mkdir()
+        result = self.run_install("--plugins-only", "--dry-run")
+        self.assertIn(str(self.user_dir / ".oh-my-zsh"), result.stdout)
 
     def test_incompatible_modes_fail(self):
         result = self.run_install("--links-only", "--plugins-only", success=False)

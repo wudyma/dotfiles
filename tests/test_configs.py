@@ -58,6 +58,8 @@ class ConfigTests(unittest.TestCase):
             self.assertTrue((home / '.claude/CLAUDE.md').is_file())
             self.assertFalse((home / '.claude/settings.json').exists())
             self.assertFalse((home / '.config/fish').exists())
+            self.assertFalse((home / '.zshenv').exists())
+            self.assertFalse((home / '.config/zsh').exists())
             self.assertTrue((home / '.config/ghq/pick.ps1').is_file())
             self.assertFalse((home / '.config/ghq/pick').exists())
             terminal, = home.glob('AppData/Local/Packages/*/LocalState/settings.json')

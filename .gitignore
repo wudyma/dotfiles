@@ -1,5 +1,6 @@
 # Machine-local configuration
 .zshrc.local
+home/dot_config/zsh/local.zsh
 .python-version
 config-local.fish
 home/private_dot_claude/*.local.json
