@@ -111,15 +111,19 @@ class ConfigTests(unittest.TestCase):
             colors = (home / 'Documents/PowerShell/Colors.ps1').read_text()
             self.assertIn("Command = '" + palette['added'] + "'", colors)
             self.assertIn("bg+:" + palette['selection'], colors)
-            for name in ('pulse-session', 'pulse-narrow'):
+            for name in ('pulse-session', 'pulse-medium', 'pulse-medium-session', 'pulse-narrow'):
                 config = home / '.config/starship' / (name + '.toml')
                 layout = tomllib.loads(config.read_text(encoding='utf-8'))
                 self.assertEqual(layout['palettes'], base['palettes'])
-                self.assertNotIn('$cmd_duration', layout['format'])
+                self.assertEqual('$cmd_duration' in layout['format'], name == 'pulse-medium')
                 self.assertIn('$python$conda', layout['format'])
                 self.assertNotIn('right_format', layout)
+                if name.startswith('pulse-medium'):
+                    self.assertEqual(layout['directory']['truncation_symbol'], '')
+                    self.assertEqual(layout['git_branch']['truncation_length'], 12)
+                    self.assertEqual(layout['git_branch']['format'], base['git_branch']['format'])
             managed = chezmoi('managed', disabled=['powershell', 'starship', 'windows-terminal', 'codex', 'rex'])
-            for name in ('Pulse.ps1', 'pulse-session.toml', 'WindowsTerminal_', '.codex', '.config/rex'):
+            for name in ('Pulse.ps1', 'pulse-medium', 'pulse-session.toml', 'WindowsTerminal_', '.codex', '.config/rex'):
                 self.assertNotIn(name, managed)
 
     @unittest.skipUnless(shutil.which('chezmoi'), 'chezmoi is not installed')
@@ -224,6 +228,8 @@ class ConfigTests(unittest.TestCase):
             self.assertIn('MERGING', plain)
             self.assertIn('12s', plain)
             self.assertEqual(result.stderr, '')
+            hostname = run('starship', 'module', 'hostname').stdout
+            self.assertIn('\x1b[38;2;153;173;194m@\x1b[38;2;242;198;129m', hostname)
             for name in ('SSH_CONNECTION', 'SSH_CLIENT', 'SSH_TTY'):
                 env.pop(name, None)
             self.assertEqual(run('starship', 'module', 'hostname').stdout, '')
@@ -243,10 +249,12 @@ class ConfigTests(unittest.TestCase):
                          'PULSE_HOST', 'PULSE_GAP', 'STARSHIP_CACHE'):
                 env.pop(name, None)
             subprocess.run(['chezmoi', '--source', str(REPO), '--no-tty', 'apply',
-                            str(config / 'starship.toml'), str(config / 'starship/pulse-narrow.toml'),
+                            str(config / 'starship.toml'), str(config / 'starship'),
                             str(config / 'fish/colors.fish'), str(config / 'fish/pulse.fish')], env=env, cwd=root, check=True)
 
-            def render(command, cols=96, lines=24, platform='Linux'):
+            self.assertFalse((config / 'starship/pulse-medium-session.toml').exists())
+
+            def render(command, cols=100, lines=24, platform='Linux', cwd=root):
                 script = r'''
                     set -l platform $argv[1]
                     starship init fish | source
@@ -265,7 +273,7 @@ class ConfigTests(unittest.TestCase):
                     test "$CMD_DURATION" = 12500; and not set -q STARSHIP_CONFIG
                 '''
                 result = subprocess.run(['fish', '--no-config', '-i', '-c', script, platform,
-                                         str(cols), str(lines), command], env=env, cwd=root,
+                                        str(cols), str(lines), command], env=dict(env, PWD=str(cwd)), cwd=cwd,
                                         capture_output=True, text=True, timeout=10)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertEqual(result.stderr, '')
@@ -276,16 +284,49 @@ class ConfigTests(unittest.TestCase):
 
             host = '@' + socket.gethostname().split('.')[0]
             left, _, history = render('codex exec test')
-            self.assertTrue(left.startswith('\n◆  ' + host), left)
+            self.assertTrue(left.startswith('\n◆ ' + host), left)
             self.assertIn('py312  12s  ×1\n╰❯ ', left)
             self.assertEqual(history, host + ' ~ › ')
-            for command in ('nvim app.py', 'codex', 'claude', 'cmg'):
+            for command in ('nvim app.py', 'codex', 'claude', 'c', 'claude-yolo', 'cmg'):
                 left, _, _ = render(command, platform='Darwin')
-                self.assertTrue(left.startswith('◇  ~'), left)
+                self.assertTrue(left.startswith('◇ ~'), left)
                 self.assertNotIn('12s', left)
                 self.assertNotIn(host, left)
+            for command in ('c -p test', 'claude --print test', 'claude-yolo -p test'):
+                left, right, _ = render(command, cols=80)
+                self.assertTrue(left.startswith('\n◆ ' + host), left)
+                self.assertIn('×1', left)
+                self.assertIn('py312  12s', right)
+            left, right, _ = render('c', cols=80)
+            self.assertTrue(left.startswith('◆ ' + host), left)
+            self.assertNotIn('12s', left + right)
+            repo = root / 'repos/github.com/wudyma/dotfiles'
+            repo.mkdir(parents=True)
+            subprocess.run(['git', 'init', '-q', '-b', 'feature/preview-download-buttons'],
+                           env=env, cwd=repo, check=True)
+            for cols in (71, 72, 99, 100):
+                with self.subTest(cols=cols):
+                    left, right, _ = render('git status', cols=cols, cwd=repo)
+                    self.assertNotIn('github.com', left)
+                    path = '…/wudyma/dotfiles' if cols >= 100 else 'wudyma/dotfiles' if cols >= 72 else 'dotfiles'
+                    self.assertIn(f'{host} {path} ', left)
+                    self.assertEqual('' in left, cols >= 72)
+                    self.assertEqual('12s' in left, cols >= 100)
+                    self.assertEqual('12s' in right, 72 <= cols < 100)
+                    self.assertEqual('py312' in right, cols < 100)
+                    self.assertEqual('py312' in left, cols >= 100)
+                    if 72 <= cols < 100:
+                        self.assertIn('feature/prev…', left)
+                    elif cols >= 100:
+                        self.assertIn('feature/preview-dow…', left)
+            other = root / 'repos/gitlab.com/wudyma/dotfiles'
+            other.mkdir(parents=True)
+            left, _, _ = render('git status', cwd=other)
+            self.assertIn('…/gitlab.com/wudyma/dotfiles', left)
+            left, _, _ = render('git status', cols=80, cwd=other)
+            self.assertIn(' gitlab.com/wudyma/dotfiles ', left)
             left, right, _ = render('uv run pytest', cols=48, lines=18)
-            self.assertTrue(left.startswith('◆'), left)
+            self.assertTrue(left.startswith('◆ ' + host), left)
             self.assertNotIn('py312', left)
             self.assertIn('py312', right)
             self.assertIn('×1\n╰❯ ', left)

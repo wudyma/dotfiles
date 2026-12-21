@@ -11,6 +11,8 @@ function __pulse_layout --on-variable COLUMNS --on-variable LINES
     set -g __pulse_config "$__pulse_dir/starship.toml"
     if test "$COLUMNS" -lt 72
         set -g __pulse_config "$__pulse_dir/starship/pulse-narrow.toml"
+    else if test "$COLUMNS" -lt 100; and test -f "$__pulse_dir/starship/pulse-medium.toml"
+        set -g __pulse_config "$__pulse_dir/starship/pulse-medium.toml"
     end
     set -g __pulse_gap ''
     if test "$LINES" -ge 20; and test "$__pulse_after_job" = 1
@@ -23,8 +25,8 @@ function __pulse_postexec --on-event fish_postexec
     set -g __pulse_duration "$CMD_DURATION"
     set -g __pulse_after_job 1
     set -l cmd (string trim -- "$argv[1]")
-    if string match -qr '^(nvim|vim|vi|lazygit|cmg|yazi|codex|claude)(\s|$)' -- "$cmd"
-        if not string match -qr '^(codex\s+(exec|e|review)|claude\s+(-p|--print)|nvim\s+--headless)(\s|$)' -- "$cmd"
+    if string match -qr '^(nvim|vim|vi|lazygit|cmg|yazi|codex|c|claude|claude-yolo)(\s|$)' -- "$cmd"
+        if not string match -qr '^(codex\s+(exec|e|review)|(c|claude|claude-yolo)\s+(-p|--print)|nvim\s+--headless)(\s|$)' -- "$cmd"
             set -g __pulse_duration 0
             set -g __pulse_after_job 0
         end
@@ -46,6 +48,7 @@ function fish_prompt
 end
 function fish_right_prompt
     set -lx STARSHIP_CONFIG "$__pulse_config"
+    set -lx CMD_DURATION "$__pulse_duration"
     __pulse_right $argv
 end
 

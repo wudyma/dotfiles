@@ -1,0 +1,12 @@
+{{- $pulse := include "dot_config/starship.toml" | fromToml -}}
+{{- /* Drop the path marker but retain enough components to distinguish
+      gitlab.com/team/repo from the GitHub shorthand team/repo. */ -}}
+{{- $_ := set $pulse.directory "truncation_symbol" "" -}}
+{{- $_ := set $pulse.directory.substitutions "~/repos/github.com/" "" -}}
+{{- $_ := set $pulse.git_branch "truncation_length" 12 -}}
+{{- if ne .chezmoi.os "windows" -}}
+  {{- /* Give Git and the exit code room. Fish hides this as the input grows. */ -}}
+  {{- $_ := set $pulse "format" (replace "$python$conda$cmd_duration" "" $pulse.format) -}}
+  {{- $_ := set $pulse "right_format" "$python$conda$cmd_duration" -}}
+{{- end -}}
+{{ $pulse | toToml -}}

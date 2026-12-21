@@ -21,6 +21,7 @@
 {{ else }}
 AppData
 .config/ghq/pick.ps1
+.config/starship/pulse-medium-session.toml
 .config/starship/pulse-session.toml
 Documents
 {{ end }}

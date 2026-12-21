@@ -46,7 +46,7 @@ format = '$env_value'
 
 [env_var.PULSE_HOST]
 default = '◇'
-format = '[$env_value](signal)  '
+format = '[$env_value](signal) '
 
 [username]
 show_always = false
@@ -57,7 +57,7 @@ style_root = 'bold alert'
 [hostname]
 ssh_only = false
 detect_env_vars = ['SSH_CONNECTION', 'SSH_TTY', 'SSH_CLIENT', 'PULSE_HOST']
-format = '[@$hostname](bold warm)'
+format = '[@](muted)[$hostname](warm)'
 
 [directory]
 format = '[$path](bold path)[$read_only](alert)'
@@ -65,6 +65,10 @@ read_only = ' ro'
 truncate_to_repo = false
 truncation_length = 3
 truncation_symbol = '…/'
+use_os_path_sep = false
+
+[directory.substitutions]
+'~/repos/github.com/' = '…/'
 
 [git_branch]
 only_attached = true

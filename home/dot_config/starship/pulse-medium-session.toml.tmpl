@@ -1,0 +1,4 @@
+{{- /* Match the medium layout when PowerShell returns from an interactive app. */ -}}
+{{- $pulse := includeTemplate "dot_config/starship/pulse-medium.toml.tmpl" . | fromToml -}}
+{{- $_ := set $pulse "format" (replace "$cmd_duration" "" $pulse.format) -}}
+{{ $pulse | toToml -}}

@@ -215,21 +215,26 @@ try {
         $env:STARSHIP_CONFIG = $null
         $cfg = Join-Path $env:USERPROFILE '.config'
         New-Item -ItemType Directory -Path (Join-Path $cfg 'starship') -Force | Out-Null
-        foreach ($name in 'starship.toml','starship/pulse-narrow.toml','starship/pulse-session.toml') {
+        foreach ($name in 'starship.toml','starship/pulse-narrow.toml','starship/pulse-medium.toml',
+                          'starship/pulse-medium-session.toml','starship/pulse-session.toml') {
             New-Item -ItemType File -Path (Join-Path $cfg $name) | Out-Null
         }
         . (Join-Path $profileDir 'Pulse.ps1')
         Assert ($script:Enabled -and $env:PULSE_HOST -eq '◆') 'missing Rex prompt'
         Assert ((Invoke-Starship-TransientFunction) -match '@.+›') 'missing transient host'
-        foreach ($line in 'nvim app.py','cmg','codex','claude','yazi') {
-            Update-PulseLayout $line 90 30
+        foreach ($line in 'nvim app.py','cmg','codex','claude','c','claude-yolo','yazi') {
+            Update-PulseLayout $line 100 30
             Assert (!$env:PULSE_GAP -and $env:STARSHIP_CONFIG -eq $PulseSession) "timed $line"
+            Update-PulseLayout $line 72 30
+            Assert (!$env:PULSE_GAP -and $env:STARSHIP_CONFIG -eq $PulseMediumSession) "timed medium $line"
         }
-        foreach ($line in 'codex exec test','claude -p test','uv run pytest','nvim --headless') {
-            Update-PulseLayout $line 90 30
+        foreach ($line in 'codex exec test','claude -p test','c --print test','claude-yolo -p test','uv run pytest','nvim --headless') {
+            Update-PulseLayout $line 100 30
             Assert ($env:PULSE_GAP -eq "`n" -and $env:STARSHIP_CONFIG -eq $PulseDefault) "skipped $line"
+            Update-PulseLayout $line 99 30
+            Assert ($env:PULSE_GAP -eq "`n" -and $env:STARSHIP_CONFIG -eq $PulseMedium) "skipped medium $line"
         }
-        Update-PulseLayout 'git status' 48 18
+        Update-PulseLayout 'git status' 71 18
         Assert (!$env:PULSE_GAP -and $env:STARSHIP_CONFIG -eq $PulseNarrow) 'narrow layout missing'
         $env:STARSHIP_CONFIG = 'custom.toml'
         . (Join-Path $profileDir 'Pulse.ps1')
