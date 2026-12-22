@@ -277,6 +277,9 @@ class ConfigTests(unittest.TestCase):
             self.assertTrue(left.startswith('\n◆ ' + host), left)
             self.assertIn('py312  12s  ×1\n╰❯ ', left)
             self.assertEqual(history, host + ' ~ › ')
+            env.update(TERM_PROGRAM='', REX_BLOCK='test')
+            self.assertTrue(render('codex')[0].startswith('◆ ' + host))
+            env.update(TERM_PROGRAM='rex', REX_BLOCK='')
             for command in ('nvim app.py', 'codex', 'claude', 'c', 'claude-yolo', 'cmg'):
                 left, _, _ = render(command, platform='Darwin')
                 self.assertTrue(left.startswith('◇ ~'), left)

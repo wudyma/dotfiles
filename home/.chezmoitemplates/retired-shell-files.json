@@ -1,0 +1,12 @@
+{
+  ".config/fish/functions/gccd.fish": "018edc91751f32482e89c21623e430287765a1b777322d2d291c970ac8fcfa53",
+  ".config/fish/functions/web_search.fish": "a1b4a225eb08a602f96936d6909b95a952df4949ca10ac76feddc919d83bf44c",
+  ".config/fish/git-shortcuts.fish": "fb95dd3e61dac3d76b290961cfb99de8a02752754eb091394d59adbd697bcf88",
+  ".config/fish/vendor/bass/LICENSE": "b21b0ba248167b3b5c3019bba3596faef18964bfee7a232a27bc6079859fcd2b",
+  ".config/fish/vendor/bass/README.md": "4b62a407c60a3c0988ba48280af90605b1152c9931a4924b998d952eff35ee01",
+  ".config/fish/vendor/bass/functions/__bass.py": "3f6d3495772e0ec52e15924cd9bb4c3eec87ef13e45ef2272a7aa2e4797bc9cc",
+  ".config/fish/vendor/bass/functions/bass.fish": "d57689dba98e3228049618f352426aa59fd018f70697ab400639ef78b0eadef4",
+  ".config/fish/vendor/manifest.json": "dab0018ea6d413f8b56df92c613282296a43b085d11d39c179563f8c0e591833",
+  ".config/fish/vendor/fzf/README.md": "35baa79721eaec4df90ef719001ba02ce55a91815789394d462d12d2e4b20fc0",
+  ".config/starship/starship.seth.toml": "4349e6e30eea2b653817e9368db23e719a7de2866832488a8f2e470edfb3946b"
+}

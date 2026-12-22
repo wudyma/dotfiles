@@ -242,27 +242,31 @@ Starship are initialized only in interactive shells. Fish and Zsh preserve the
 terminal-provided `TERM`.
 Inherited locale settings are preserved. User, Bun, and Cargo binary directories
 are available in both shells without accumulating duplicate PATH entries on reload.
-Local overrides load after shared environment defaults. Linux uses the existing
-TeX Live directory for the host architecture and only selects the K3s kubeconfig
-when that file exists and `KUBECONFIG` is unset.
+Local overrides load after shared environment defaults. Linux selects the K3s
+kubeconfig when the file exists and `KUBECONFIG` is unset. Add version-specific
+paths such as a separate TeX Live installation to the local overrides.
+
+After changing `disabledTools`, run `cm apply` and open a fresh shell. chezmoi
+renders the Fish and Zsh integrations at apply time. Disabling `starship`
+skips prompt initialization. Disabling `bat`, `eza`, `git`, `nvim` or `claude`
+omits the corresponding interactive aliases. Commands remain available by
+their full names. The default editor stays `nvim` unless overridden locally.
 
 - `ls`, `ll`, `la`, `lla` use eza when available; `cat` uses bat when available.
 - `g` runs Git, `c` runs Claude, and `vim` runs Neovim when installed.
 - `claude-yolo` runs Claude with permission checks disabled.
-- Fish uses native highlighting with the Zsh palette. Valid commands are green,
-  unknown commands are bold red, and existing paths are underlined. At the end of the line,
-  press Right to accept an autosuggestion or Alt-Right to accept one word.
-- In Fish, `Ctrl-R` searches history, `Ctrl-T` or `Ctrl-O` searches files and
-  directories, `Ctrl-F` opens the project picker, and `Ctrl-L` clears the screen.
-- In Fish, `Alt-C` picks a directory below the current one.
-- Fish runs independently of Zsh and Oh My Zsh. Native [Git shortcuts](home/dot_config/fish/git-shortcuts.fish)
-  such as `gst`, `ga`, and `gd` inherit Git completions. Use `grt` to return to the
-  repository root, `mkcd` to enter a new directory, and `d` to list recent directories.
-  Fish also provides `x` for archives, `copypath`, `copyfile`, and web searches
-  such as `ddg` and `google`. Clipboard commands use Fish's clipboard support.
-- Zsh uses fzf for `Ctrl-R`, `Ctrl-T` and `Alt-C` and shares the Fish project picker.
-- Zoxide supplies directory navigation; Starship supplies the prompt.
-- Bass is available in interactive Fish to import Bash environment changes.
+- Fish uses native highlighting with the Pulse palette. Right accepts an
+  autosuggestion and Alt-Right accepts one word.
+- Both shells use `g`, `gst`, `ga`, `gd` and `grt` for Git, status, add, diff and
+  jumping to the repository root. Zoxide supplies directory navigation.
+- With fzf, `Ctrl-R` searches history, `Ctrl-T` selects files, `Alt-C` picks
+  a nearby directory and `Ctrl-F` opens the ghq project picker.
+- Fish keeps its default `Ctrl-V` paste and `Ctrl-D` delete-or-exit bindings.
+  Use `mkcd` or `take` to create and enter a directory, `x` to extract archives,
+  and `copypath` or `copyfile` for the clipboard. Fish runs independently of Zsh.
+- A full apply backs up unchanged retired Fish helpers, Bass, plugin metadata
+  and the old Seth prompt under `~/.local/state/dotfiles/disabled-*/`.
+  Locally edited files stay in place.
 
 Fish's fzf file preview is limited to 500 lines and uses the plugin's supported
 `fzf_preview_file_cmd`/`fzf_preview_dir_cmd` settings. Zsh loads syntax
@@ -510,13 +514,13 @@ review plugin updates, run `:lua vim.pack.update()`.
 
 ## Maintenance and validation
 
-Fish vendoring follows the upstream [fzf.fish](https://github.com/PatrickF1/fzf.fish)
-and [bass](https://github.com/edc/bass) layouts. The vendor manifest records exact
-commits and SHA-256 hashes. To update one plugin explicitly:
+Fish vendors [fzf.fish](https://github.com/PatrickF1/fzf.fish). Its README
+and the manifest with the pinned commit and file hashes stay in the repository.
+Run these commands to refresh the plugin and verify the result.
 
 ```bash
-python3 install/update-fish-vendor.py fzf FULL_40_CHARACTER_COMMIT
-python3 -m unittest discover -s tests -v
+uv run install/update-fish-vendor.py fzf FULL_40_CHARACTER_COMMIT
+uv run python -m unittest discover -s tests -v
 ```
 
 Commit the updated source, license, and manifest together. Oh My
@@ -529,7 +533,7 @@ Run checks locally:
 ```bash
 bash -n install/install.sh
 shellcheck install/install.sh
-python3 -m unittest discover -s tests -v
+uv run python -m unittest discover -s tests -v
 pwsh -NoProfile -File tests/test_windows.ps1
 ```
 

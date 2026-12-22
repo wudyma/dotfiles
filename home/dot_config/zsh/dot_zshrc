@@ -1,16 +1,11 @@
 #!/usr/bin/env zsh
 
-# ── PATH ─────────────────────────────────────────────────────────────
-# Zsh's tied path array keeps reloads and nested shells free of duplicates.
+# Run Homebrew before user paths in both login and non-login shells.
+[[ -o login ]] || source "$ZDOTDIR/homebrew.zsh"
 typeset -U path PATH
-path=("$HOME/bin" "$HOME/.local/bin" $path)
-[[ -d "$HOME/.bun/bin" ]] && path+=("$HOME/.bun/bin")
-[[ -d "$HOME/.cargo/bin" ]] && path+=("$HOME/.cargo/bin")
+# Keep only existing directories, including symlinks to directories.
+path=("$HOME"/{bin,.local/bin,.bun/bin,.cargo/bin}(-/N) $path)
 export PATH
-
-# ── Terminal / truecolor ─────────────────────────────────────────────
-# Preserve TERM supplied by the terminal emulator.
-export COLORTERM="truecolor"
 
 # Language
 if [[ -z ${LANG:-} ]]; then
@@ -20,13 +15,10 @@ if [[ -z ${LANG:-} ]]; then
     esac
 fi
 
-# Login shells have already run .zprofile. Other terminals start here.
-[[ -o login ]] || source "$ZDOTDIR/homebrew.zsh"
 if [[ $OSTYPE == linux* ]]; then
     source "$ZDOTDIR/linux.zsh"
 fi
 export EDITOR="nvim"
-export EZA_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/eza"
 if [[ -f "$ZDOTDIR/local.zsh" ]]; then
     source "$ZDOTDIR/local.zsh"
 elif [[ -f "$HOME/.zshrc.local" ]]; then
@@ -43,16 +35,12 @@ if [[ -z ${ZSH:-} ]]; then
 fi
 export ZSH
 ZSH_THEME=""
-DISABLE_UNTRACKED_FILES_DIRTY="true"
-DISABLE_AUTO_UPDATE="true"
 zstyle ':omz:update' mode disabled
-plugins=(git extract copypath copyfile web-search)
-for plugin in zsh-autosuggestions; do
-    if [ -f "${ZSH_CUSTOM:-$ZSH/custom}/plugins/$plugin/$plugin.plugin.zsh" ]; then
-        plugins+=("$plugin")
-    fi
-done
-unset plugin
+zstyle ':omz:lib:directories' aliases no
+plugins=(extract copypath copyfile)
+if [[ -f "${ZSH_CUSTOM:-$ZSH/custom}/plugins/zsh-autosuggestions/zsh-autosuggestions.plugin.zsh" ]]; then
+    plugins+=(zsh-autosuggestions)
+fi
 if [[ -f "$ZSH/oh-my-zsh.sh" ]]; then
     # Keep existing history and explicit local settings. New sessions use XDG paths.
     if [[ -z ${HISTFILE:-} && ! -e "$HOME/.zsh_history" ]]; then
@@ -64,19 +52,6 @@ if [[ -f "$ZSH/oh-my-zsh.sh" ]]; then
     source "$ZSH/oh-my-zsh.sh"
 fi
 
-# ── Aliases (mirror config/fish/config.fish) ─────────────────────────
-# eza replaces ls
-if command -v eza >/dev/null 2>&1; then
-    alias ls="eza"
-    alias la="ls -a"
-    alias ll="eza -l -g --icons=auto"
-    alias lla="ll -a"
-fi
-command -v bat >/dev/null 2>&1 && alias cat="bat"
-command -v nvim >/dev/null 2>&1 && alias vim="nvim"
-
-# Utility aliases shared with fish
-alias g="git"
 function cm() {
     if [[ $1 == tools ]]; then
         case "$*" in
@@ -97,16 +72,8 @@ function cmg() {
     repo=$(chezmoi git -- rev-parse --show-toplevel) || return
     lazygit -p "$repo" "$@"
 }
-alias c="claude"
-alias "claude-yolo"="claude --dangerously-skip-permissions"
 
-for hook in fzf zoxide; do
-    [[ ! -f "$ZDOTDIR/$hook.zsh" ]] || source "$ZDOTDIR/$hook.zsh"
-done
-unset hook
-if command -v starship >/dev/null 2>&1; then
-    eval "$(starship init zsh)"
-fi
+source "$ZDOTDIR/integrations.zsh"
 
 # Load after fzf, zoxide, and prompt widgets, as required by the plugin.
 zsh_highlight_file="${ZSH_CUSTOM:-$ZSH/custom}/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"

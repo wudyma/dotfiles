@@ -22,15 +22,5 @@
       "functions/_fzf_wrapper.fish": "98c6fc4c030d3a72aea140efd33823c575a6d87b8a7ca99af5759a868e575ea6",
       "functions/fzf_configure_bindings.fish": "6fb5e3de9e622ba53da318e0a36151043250a7d0abe1085fd53709bbea08e3a5"
     }
-  },
-  "bass": {
-    "repository": "https://github.com/edc/bass",
-    "commit": "79b62958ecf4e87334f24d6743e5766475bcf4d0",
-    "files": {
-      "LICENSE": "b21b0ba248167b3b5c3019bba3596faef18964bfee7a232a27bc6079859fcd2b",
-      "README.md": "4b62a407c60a3c0988ba48280af90605b1152c9931a4924b998d952eff35ee01",
-      "functions/__bass.py": "3f6d3495772e0ec52e15924cd9bb4c3eec87ef13e45ef2272a7aa2e4797bc9cc",
-      "functions/bass.fish": "d57689dba98e3228049618f352426aa59fd018f70697ab400639ef78b0eadef4"
-    }
   }
 }

@@ -1,7 +1,10 @@
-# fzf.fish uses these lower-case variables; preserve local overrides.
-if type -q bat; and not set -q fzf_preview_file_cmd
-    set -g fzf_preview_file_cmd 'bat --paging=never --style=numbers --color=always --line-range=:500 --'
+type -q fzf; or return
+set -l plugin (status dirname)/vendor/fzf
+if not contains -- "$plugin/functions" $fish_function_path
+    set -p fish_function_path "$plugin/functions"
 end
-if type -q eza; and not set -q fzf_preview_dir_cmd
-    set -g fzf_preview_dir_cmd 'eza --all --color=always --icons=always --'
+if not contains -- "$plugin/completions" $fish_complete_path
+    set -p fish_complete_path "$plugin/completions"
 end
+# Re-sourcing the upstream snippet would undo fish_user_key_bindings.
+set -q _fzf_search_vars_command; or source "$plugin/conf.d/fzf.fish"

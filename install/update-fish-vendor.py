@@ -14,7 +14,7 @@ import urllib.request
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('plugin', choices=('fzf', 'bass'))
+    parser.add_argument('plugin', choices=('fzf',))
     parser.add_argument('commit', help='Full 40-character Git commit SHA')
     args = parser.parse_args()
     if not re.fullmatch(r'[0-9a-f]{40}', args.commit):

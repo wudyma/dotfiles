@@ -42,7 +42,7 @@ class ShellTests(unittest.TestCase):
         self.zsh.mkdir(parents=True)
         shutil.copyfile(REPO / 'home/dot_zshenv', self.root / '.zshenv')
         for src in (REPO / 'home/dot_config/zsh').iterdir():
-            if src.is_file() and src.name != 'local.zsh':
+            if src.is_file() and src.name != 'local.zsh' and src.suffix != '.tmpl':
                 shutil.copyfile(src, self.zsh / src.name.replace('dot_', '.', 1))
         # Isolate optional-tool tests from Homebrew installed on the test machine.
         for name in ('config-macos.fish', 'config-linux.fish'):
@@ -63,6 +63,19 @@ class ShellTests(unittest.TestCase):
                         XDG_STATE_HOME=str(self.root / 'state'))
         for name in ('ZSH', 'ZSH_CUSTOM', 'ZSH_CACHE_DIR', 'ZSH_COMPDUMP', 'HISTFILE', 'BASH_ENV', 'ENV', 'TMUX', 'CI', 'LC_ALL'):
             self.env.pop(name, None)
+
+        self.render_integrations([])
+
+    def render_integrations(self, disabled):
+        if not shutil.which('chezmoi'):
+            self.skipTest('requires chezmoi to render shell integrations')
+        for shell, folder in [('fish', self.config / 'fish'), ('zsh', self.zsh)]:
+            target = folder / ('integrations.' + shell)
+            source = REPO / 'home/dot_config' / shell / (target.name + '.tmpl')
+            target.write_bytes(subprocess.check_output(
+                [shutil.which('chezmoi'), '--source', str(REPO), '--override-data',
+                 json.dumps({'disabledTools': disabled}), 'execute-template'],
+                input=source.read_bytes(), cwd=self.root, env=self.env))
 
     def run_shell(self, shell, code, interactive=False):
         executable = shutil.which(shell)
@@ -213,21 +226,75 @@ class ShellTests(unittest.TestCase):
             source "$XDG_CONFIG_HOME/fish/config.fish"
             source "$XDG_CONFIG_HOME/fish/functions/fish_user_key_bindings.fish"
             fish_user_key_bindings
-            for func in _fzf_search_directory _fzf_search_git_log _fzf_search_git_status _fzf_search_history _fzf_search_processes _fzf_search_variables bass
+            for func in _fzf_search_directory _fzf_search_git_log _fzf_search_git_status _fzf_search_history _fzf_search_processes _fzf_search_variables
                 functions -q $func; or exit 1
             end
             source "$XDG_CONFIG_HOME/fish/config.fish"
             bind ctrl-r
-            bind ctrl-o
             bind ctrl-t
+            bind alt-c
+            for key in ctrl-v ctrl-d ctrl-o
+                bind --user $key 2>/dev/null; and exit 2
+            end
             printf 'TERM=%s' "$TERM"
         ''', interactive=True)
         self.assertIn('_fzf_search_history', result.stdout)
-        for key in ('ctrl-o', 'ctrl-t'):
-            self.assertIn(f'bind {key} _fzf_search_directory', result.stdout)
+        self.assertIn('bind ctrl-t _fzf_search_directory', result.stdout)
+        self.assertIn('bind alt-c fzf_cd_directory', result.stdout)
         self.assertIn('TERM=screen-256color', result.stdout)
         self.assertFalse(self.marker.exists())
         self.assertNotIn('Unknown command', result.stderr)
+
+    def test_shell_integrations_obey_opt_out_even_with_commands_installed(self):
+        for name in ('bat', 'eza', 'fzf', 'nvim'):
+            (self.bin / name).symlink_to(self.bin / 'sudo')
+        (self.bin / 'zoxide').unlink()
+        self.render_integrations(['git', 'bat', 'eza', 'starship', 'nvim', 'claude'])
+        self.env.pop('fzf_preview_file_cmd', None)
+        self.env.pop('fzf_preview_dir_cmd', None)
+        self.run_shell('fish', '''
+            source "$XDG_CONFIG_HOME/fish/config.fish"
+            source "$XDG_CONFIG_HOME/fish/functions/fish_user_key_bindings.fish"
+            fish_user_key_bindings
+            for key in ctrl-alt-l ctrl-alt-s
+                bind --user $key 2>/dev/null; and exit 1
+            end
+            for name in g gst ga gd grt cat vim c
+                functions -q $name; and exit 2
+            end
+            functions ls | string match -q '*eza*'; and exit 3
+            set -q fzf_preview_dir_cmd; and exit 4
+            test "$fzf_preview_file_cmd" = 'head -n 500 --'
+        ''', interactive=True)
+        self.run_shell('zsh', '''
+            source "$ZDOTDIR/.zshrc"
+            for name in g gst ga gd grt cat vim c ls; do
+                (( $+aliases[$name] || $+functions[$name] )) && exit 1
+            done
+            [[ " $plugins " != *" git "* && " $plugins " != *" web-search "* ]]
+        ''', interactive=True)
+        self.assertFalse(self.marker.exists())
+
+    @unittest.skipUnless(shutil.which('zsh'), 'requires zsh')
+    def test_zsh_login_and_interactive_paths_and_rex_prompt(self):
+        self.env.pop('ZDOTDIR', None)
+        for key in ('FZF_DEFAULT_OPTS', 'FZF_DEFAULT_OPTS_FILE', 'NO_COLOR',
+                    'TERM_PROGRAM', 'SSH_CONNECTION', 'SSH_CLIENT', 'SSH_TTY'):
+            self.env.pop(key, None)
+        self.env.update(REX_BLOCK='test', COLORTERM='inherited', LANG='C.UTF-8', LC_CTYPE='C.UTF-8')
+        (self.zsh / 'homebrew.zsh').write_text('path=("$HOME/brew" $path)\n')
+        (self.bin / 'starship').write_text('#!/bin/sh\nexit 0\n')
+        (self.bin / 'zoxide').unlink()
+        script = '''
+            [[ $path[1] == "$HOME/bin" && $path[2] == "$HOME/brew" ]] || exit 1
+            [[ $COLORTERM == inherited && $PULSE_HOST == ◆ ]] || exit 2
+            [[ $FZF_DEFAULT_OPTS == *--color=* ]] || exit 3
+            [[ $aliases[gst] == "git status" && $aliases[gd] == "git diff" ]] || exit 4
+            print -r -- "$PATH"
+        '''
+        paths = [subprocess.check_output(['zsh', flags, script], env=self.env, text=True, cwd=self.root)
+                 for flags in ('-dic', '-dlic')]
+        self.assertEqual(*paths)
 
     def test_fish_shortcuts_without_zsh(self):
         # Even when a plugin checkout exists, Fish must never call Zsh.
@@ -243,10 +310,6 @@ class ShellTests(unittest.TestCase):
         self.env['ARGUMENT'] = argument
         archive = self.root / 'sample.txt.gz'
         archive.write_bytes(gzip.compress(b'archive contents'))
-        browser = self.bin / 'xdg-open'
-        browser.write_text('#!/bin/sh\nprintf "%s" "$1" > "$HOME/url"\n')
-        browser.chmod(0o755)
-        self.env.update(BROWSER=str(browser))
         result = self.run_shell('fish', '''
             set -p fish_function_path "$XDG_CONFIG_HOME/fish/functions"
             source "$XDG_CONFIG_HOME/fish/config.fish"
@@ -257,18 +320,18 @@ class ShellTests(unittest.TestCase):
             ga -- "$ARGUMENT"; and git ls-files --error-unmatch -- "$ARGUMENT"; or exit 2
             mkcd "$HOME/picked directory"; and test "$PWD" = "$HOME/picked directory"; or exit 3
             copypath "$ARGUMENT"; or exit 4
-            google 'two words'; or exit 5
             x "$HOME/sample.txt.gz"; or exit 6
             functions -q omz; and exit 7
             functions -q omz_run; and exit 8
             gst --short; or exit 9
-            test (git_main_branch) = main; or exit 10
-            functions -q gst gca! gtl gccd copyfile web_search
+            for name in bass gca! gtl gccd web_search git_main_branch google lsa d 1
+                functions -q $name; and exit 10
+            end
+            functions -q g gst ga gd grt copyfile
         ''', interactive=True)
         self.assertEqual((self.root / 'picked directory/sample.txt').read_bytes(), b'archive contents')
         self.assertIn(argument, result.stdout)
         self.assertEqual((self.root / 'clipboard').read_text(), str(self.root / 'picked directory' / argument))
-        self.assertEqual((self.root / 'url').read_text(), 'https://www.google.com/search?q=two+words')
         self.assertFalse(self.marker.exists(), result.stderr)
 
     @unittest.skipUnless(shutil.which('zsh'), 'requires zsh')

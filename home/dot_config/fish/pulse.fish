@@ -3,7 +3,7 @@ set -g __pulse_dir (path normalize "$__fish_config_dir/..")
 set -g __pulse_duration 0
 set -g __pulse_after_job 0
 set -eg PULSE_HOST
-if test -n "$SSH_CONNECTION$SSH_CLIENT$SSH_TTY"; or test "$TERM_PROGRAM/$platform" = rex/Linux
+if test -n "$SSH_CONNECTION$SSH_CLIENT$SSH_TTY"; or test "$platform" = Linux -a \( "$TERM_PROGRAM" = rex -o -n "$REX_BLOCK" \)
     set -gx PULSE_HOST '◆'
 end
 

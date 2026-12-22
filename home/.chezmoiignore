@@ -1,6 +1,6 @@
 {{ range $tool := get . "disabledTools" | default list }}
-{{/* Accept legacy opt-outs for the retired editor. */}}
-{{ if eq $tool "zed" }}{{ continue }}{{ end }}
+{{/* Accept opt-outs from older installations. */}}
+{{ if eq $tool "zed" "rex" }}{{ continue }}{{ end }}
 {{ if not (hasKey $.toolPaths $tool) }}{{ fail (printf "Unknown disabledTools entry %q. See home/.chezmoidata.toml" $tool) }}{{ end }}
 {{ range index $.toolPaths $tool }}
 {{ . }}
@@ -39,6 +39,8 @@ Library
 .config/fish/config-local.fish
 .config/zsh/local.zsh
 .config/fish/fish_variables
+.config/fish/vendor/manifest.json
+.config/fish/vendor/fzf/README.md
 .config/fish/functions/_*
 .config/nvim/*lock.json
 .config/nvim/lazyvim.json

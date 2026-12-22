@@ -45,6 +45,11 @@ withdraw() {
 if [ -f .zshenv ] && [ -f .config/zsh/.zprofile ] && [ -f .config/zsh/.zshrc ]; then
     withdraw {{ $path | shellQuote }} {{ $item.root | shellQuote }} {{ $item.hash | shellQuote }}
 fi
+{{ else if and (get $item "legacyFish") (not (has "fish" (get $ "disabledTools" | default list))) -}}
+# Keep the old shortcuts and plugin until the replacement startup files exist.
+if [ -f .config/fish/integrations.fish ]; then
+    withdraw {{ $path | shellQuote }} {{ $item.root | shellQuote }} {{ $item.hash | shellQuote }}
+fi
 {{ else -}}
 withdraw {{ $path | shellQuote }} {{ $item.root | shellQuote }} {{ $item.hash | shellQuote }}
 {{ end -}}

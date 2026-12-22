@@ -158,6 +158,8 @@ class InstallerTests(unittest.TestCase):
         self.assertIn(["ghq", "enabled", ".config/ghq"], rows)
         self.assertNotIn("zed", output)  # old disabledTools entries still work
         self.assertNotIn("rex", tools)
+        subprocess.run(["chezmoi", "--source", str(self.repo), "managed"], env=self.env,
+                       cwd=self.root, stdout=subprocess.DEVNULL, check=True)
         self.assertIn(["windows-terminal", "skipped", "not applicable on this platform"], rows)
         self.assertFalse((self.user_dir / ".config/fish").exists())
 
@@ -204,12 +206,13 @@ class InstallerTests(unittest.TestCase):
         apply([])
         self.assertTrue(all((self.user_dir / p).exists() for p in paths))
         apply(["delta", "fzf", "zoxide", "remote-preview", "ropen"])
+        self.assertFalse((self.user_dir / ".config/fish/vendor").exists())
         for path in paths:
             self.assertFalse((self.user_dir / path).exists(), path)
         self.assertIn("root = ~/repos", read(".config/ghq/gitconfig"))
         self.assertNotIn("delta --paging", read(".config/lazygit/config.yml"))
         self.assertNotIn("FZF_DEFAULT_OPTS", read(".config/fish/colors.fish"))
-        self.assertIn("bass", read(".config/fish/config.fish"))
+        self.assertNotIn("bass", read(".config/fish/config.fish"))
         self.assertEqual(tomllib.loads(read(".config/yazi/keymap.toml"))["mgr"]["prepend_keymap"], [])
         self.assertEqual(list(tomllib.loads(read(".config/yazi/yazi.toml"))["opener"]), ["edit"])
         for template, expected in [('{{ template "cm-diff" . }}', "plain"),
@@ -307,6 +310,29 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(cm("status"), "")
 
     @unittest.skipUnless(shutil.which("chezmoi"), "requires chezmoi")
+    def test_retired_shell_files(self):
+        config = self.user_dir / ".config"
+        self.env["XDG_CONFIG_HOME"] = str(config)
+        vendor = config / "fish/vendor"
+        old_readme = vendor / "fzf/README.md"
+        old_readme.parent.mkdir(parents=True)
+        original = (self.repo / "home/dot_config/fish/vendor/fzf/README.md").read_bytes()
+        old_readme.write_bytes(original)
+        (vendor / "manifest.json").write_text("personal edits\n")
+        legacy = config / "fish/functions/gccd.fish"
+        legacy.parent.mkdir()
+        legacy.symlink_to(old_readme)
+        self.run_install("--links-only")
+        self.run_install("--links-only")
+        backup, = (self.user_dir / ".local/state/dotfiles").glob("disabled-*")
+        self.assertEqual((backup / old_readme.relative_to(self.user_dir)).read_bytes(), original)
+        self.assertFalse(old_readme.exists())
+        self.assertTrue(legacy.is_symlink())
+        self.assertEqual((vendor / "manifest.json").read_text(), "personal edits\n")
+        self.assertFalse((vendor / "bass").exists())
+        self.assertFalse((config / "starship/starship.seth.toml").exists())
+
+    @unittest.skipUnless(shutil.which("chezmoi"), "requires chezmoi")
     def test_withdraw_disabled_tools_and_restore(self):
         config = self.user_dir / ".config/chezmoi/chezmoi.toml"
         self.env["XDG_CONFIG_HOME"] = str(config.parent.parent)
@@ -318,7 +344,8 @@ class InstallerTests(unittest.TestCase):
                  ".config/zsh/homebrew.zsh", ".config/zsh/fzf.zsh", ".config/zsh/zoxide.zsh",
                  ".config/ghq/gitconfig", ".config/ghq/pick",
                  ".config/starship.toml",
-                 ".config/starship/starship.seth.toml", ".config/fish/config.fish"]
+                 ".config/starship/pulse-medium.toml", ".config/fish/config.fish",
+                 ".config/fish/integrations.fish", ".config/zsh/integrations.zsh"]
         originals = {p: (self.user_dir / p).read_bytes() for p in paths}
         keep = [".zshrc.local", ".config/zsh/local.zsh", ".zsh_history", "repos/untouched", ".config/fish/config-linux.fish",
                 ".config/fish/config-local.fish", ".config/fish/fish_variables"]
@@ -363,7 +390,12 @@ class InstallerTests(unittest.TestCase):
         # chezmoi asks before recreating previously deployed paths now missing.
         chezmoi("apply", answers="all-overwrite\n")
         for path, content in originals.items():
-            if not path.startswith(".config/fish/"):
+            if path == ".config/zsh/integrations.zsh":
+                restored = (self.user_dir / path).read_text()
+                self.assertNotIn("alias cat=bat", restored)
+                self.assertNotIn("alias ls=eza", restored)
+                self.assertIn("starship init zsh", restored)
+            elif not path.startswith(".config/fish/"):
                 self.assertEqual((self.user_dir / path).read_bytes(), content)
 
     @unittest.skipUnless(all(shutil.which(c) for c in ("chezmoi", "delta", "bat")), "requires chezmoi, delta and bat")

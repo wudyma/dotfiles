@@ -12,7 +12,7 @@
 {{- if eq .chezmoi.os "windows" -}}
   {{- printf "%-18s %s\n" "powershell" "PSReadLine, PSFzf" -}}
 {{- else -}}
-  {{- printf "%-18s %s\n" "fish" "bass, fzf.fish" -}}
+  {{- printf "%-18s %s\n" "fish" "fzf.fish" -}}
   {{- printf "%-18s %s\n" "zsh" "Oh My Zsh, zsh-autosuggestions, zsh-syntax-highlighting" -}}
 {{- end -}}
 {{- if eq .chezmoi.os "linux" }}{{ printf "%-18s %s\n" "remote-preview" "Python 3.11+, PDF.js, pandoc" }}{{ end -}}

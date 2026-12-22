@@ -1,0 +1,2 @@
+{{- /* Reconstruct a previously rendered shell file during safe withdrawal. */ -}}
+# Disabled integrations:{{ range list "bat" "claude" "eza" "fzf" "git" "nvim" "starship" }}{{ if has . $ }} {{ . }}{{ end }}{{ end }}

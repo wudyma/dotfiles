@@ -1,0 +1,41 @@
+{{- $off := get . "disabledTools" | default list -}}
+{{ includeTemplate ".chezmoitemplates/shell-header" $off -}}
+{{ if not (has "git" $off) -}}
+alias g=git gst='git status' ga='git add' gd='git diff'
+function grt() {
+    local root
+    root=$(git rev-parse --show-toplevel) || return
+    builtin cd -- "$root"
+}
+{{ end -}}
+{{ if not (has "eza" $off) -}}
+if (( $+commands[eza] )); then
+    alias ls=eza la='ls -a' ll='eza -l -g --icons=auto' lla='ll -a'
+fi
+{{ end -}}
+{{ if not (has "bat" $off) -}}
+(( $+commands[bat] )) && alias cat=bat
+{{ end -}}
+{{ if not (has "nvim" $off) -}}
+(( $+commands[nvim] )) && alias vim=nvim
+{{ end -}}
+{{ if not (has "claude" $off) -}}
+alias c=claude claude-yolo='claude --dangerously-skip-permissions'
+{{ end -}}
+{{ if not (has "fzf" $off) -}}
+{{- $p := (include "dot_config/starship.toml" | fromToml).palettes.pulse -}}
+if [[ -z ${FZF_DEFAULT_OPTS+x}${FZF_DEFAULT_OPTS_FILE+x}${NO_COLOR:-} ]]; then
+    export FZF_DEFAULT_OPTS='--cycle --layout=reverse --border --height=90% --preview-window=wrap {{ includeTemplate ".chezmoitemplates/fzf" $p }}'
+fi
+[[ ! -f "$ZDOTDIR/fzf.zsh" ]] || source "$ZDOTDIR/fzf.zsh"
+{{ end -}}
+[[ ! -f "$ZDOTDIR/zoxide.zsh" ]] || source "$ZDOTDIR/zoxide.zsh"
+{{ if not (has "starship" $off) -}}
+if (( $+commands[starship] )); then
+    unset PULSE_HOST
+    if [[ -n $SSH_CONNECTION$SSH_CLIENT$SSH_TTY || ( $OSTYPE == linux* && ( $TERM_PROGRAM == rex || -n $REX_BLOCK ) ) ]]; then
+        export PULSE_HOST='◆'
+    fi
+    eval "$(starship init zsh)"
+fi
+{{ end -}}

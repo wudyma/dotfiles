@@ -13,9 +13,6 @@ else if status is-interactive
     echo "⚠  Homebrew not found. Install it first, then brew install fish." >&2
 end
 
-# ── TeX Live ─────────────────────────────────────────────────────────
-fish_add_path --global --path "$HOME/.local/texlive/2026/bin/"(uname -m)"-linux"
-
 # ── K3S / Kubernetes ─────────────────────────────────────────────────
 if test -z "$KUBECONFIG"; and test -f "$HOME/.config/k3s/k3s.yaml"
     set -gx KUBECONFIG "$HOME/.config/k3s/k3s.yaml"

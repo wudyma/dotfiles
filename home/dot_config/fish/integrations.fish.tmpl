@@ -1,0 +1,54 @@
+{{- $off := get . "disabledTools" | default list -}}
+{{ includeTemplate ".chezmoitemplates/shell-header" $off -}}
+{{ if not (has "git" $off) -}}
+alias g git
+alias gst 'git status'
+alias ga 'git add'
+alias gd 'git diff'
+function grt --description 'Go to the repository root'
+    set -l root (git rev-parse --show-toplevel); or return
+    cd -- "$root"
+end
+{{ else if not (has "fzf" $off) -}}
+set -g __dotfiles_skip_fzf_git 1
+{{ end -}}
+{{ if not (has "eza" $off) -}}
+if type -q eza
+    alias ls eza
+    alias la "ls -a"
+    alias ll "eza -l -g --icons=auto"
+    alias lla "ll -a"
+end
+{{ end -}}
+{{ if not (has "bat" $off) -}}
+type -q bat; and alias cat bat
+{{ end -}}
+{{ if not (has "nvim" $off) -}}
+command -q nvim; and alias vim nvim
+{{ end -}}
+{{ if not (has "claude" $off) -}}
+alias c claude
+alias claude-yolo "claude --dangerously-skip-permissions"
+{{ end -}}
+{{ if not (has "fzf" $off) -}}
+# Respect existing fzf.fish preview commands.
+{{ if not (has "bat" $off) -}}
+if type -q bat; and not set -q fzf_preview_file_cmd
+    set -g fzf_preview_file_cmd 'bat --paging=never --style=numbers --color=always --line-range=:500 --'
+end
+{{ end -}}
+set -q fzf_preview_file_cmd; or set -g fzf_preview_file_cmd 'head -n 500 --'
+{{ if not (has "eza" $off) -}}
+if type -q eza; and not set -q fzf_preview_dir_cmd
+    set -g fzf_preview_dir_cmd 'eza --all --color=always --icons=always --'
+end
+{{ end -}}
+{{ end -}}
+{{ if not (has "starship" $off) -}}
+if type -q starship
+    starship init fish | source
+    if not set -q STARSHIP_CONFIG; and test -f "$config_dir/../starship/pulse-narrow.toml"; and functions -q enable_transience
+        source "$config_dir/pulse.fish"
+    end
+end
+{{ end -}}

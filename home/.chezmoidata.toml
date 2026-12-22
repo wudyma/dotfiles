@@ -6,7 +6,7 @@ starship = [".config/starship", ".config/starship.toml"]
 git = [".gitconfig"]
 delta = [".gitconfig.delta"]
 fzf = [
-    ".config/fish/fzf.fish", ".config/fish/vendor/fzf",
+    ".config/fish/fzf.fish", ".config/fish/vendor",
     ".config/fish/functions/fzf_cd_directory.fish", ".config/fish/functions/fzf_change_directory.fish",
     ".config/zsh/fzf.zsh", "Documents/PowerShell/Fzf.ps1",
     ".config/ghq/pick", ".config/ghq/pick.ps1",

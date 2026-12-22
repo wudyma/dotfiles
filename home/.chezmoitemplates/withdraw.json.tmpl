@@ -24,6 +24,12 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
+{{- /* Only withdraw unchanged files from the previous shell layout. */ -}}
+{{- $retired := include ".chezmoitemplates/retired-shell-files.json" | fromJson -}}
+{{- if eq .chezmoi.os "windows" -}}
+  {{- $retired = pick $retired ".config/starship/starship.seth.toml" -}}
+{{- end -}}
+{{- $targets := dict -}}
 {{- if $roots -}}
   {{- /* A disabled shell owns its whole directory, including any disabled hooks.
          Sorting puts the parent before its children regardless of option order. */ -}}
@@ -31,46 +37,68 @@
   {{- /* Render without tool opt-outs, keeping platform rules and template expansion.
          The outer apply holds the real state lock. Dump only needs a read-only view. */ -}}
   {{- $data := dict "chezmoi" (dict "os" .chezmoi.os) "disabledTools" (list) "skipPdfAssets" true -}}
-  {{- $targets := output .chezmoi.executable "--source" .chezmoi.config.sourceDir
+  {{- $targets = output .chezmoi.executable "--source" .chezmoi.config.sourceDir
       "--destination" .chezmoi.destDir "--config" .chezmoi.configFile
       "--persistent-state" (joinPath .chezmoi.cacheDir "withdraw-preview.boltdb")
       "--override-data" (toJson $data) "dump" "--include=files,symlinks" "--format=json" | fromJson -}}
-  {{- range $name, $entry := $targets -}}
-    {{- $path := replace "\\" "/" $name -}}
-    {{- $root := "" -}}
-    {{- range $roots -}}
-      {{- if or (eq . $path) (hasPrefix (printf "%s/" .) $path) -}}
-        {{- $root = . -}}
-        {{- break -}}
-      {{- end -}}
+{{- end -}}
+{{- range $path, $hash := $retired -}}
+  {{- $_ := set $targets $path (dict "type" "file" "retired" $hash) -}}
+{{- end -}}
+{{- range $name, $entry := $targets -}}
+  {{- $path := replace "\\" "/" $name -}}
+  {{- $root := "" -}}
+  {{- range $roots -}}
+    {{- if or (eq . $path) (hasPrefix (printf "%s/" .) $path) -}}
+      {{- $root = . -}}
+      {{- break -}}
     {{- end -}}
-    {{- if not $root }}{{ continue }}{{ end -}}
+  {{- end -}}
+  {{- if hasKey $entry "retired" -}}
+    {{- $root = joinPath ".config" (index (splitList "/" $path) 1) | replace "\\" "/" -}}
+  {{- end -}}
+  {{- if not $root }}{{ continue }}{{ end -}}
 
-    {{- /* Do not traverse a symlinked parent, even when its contents match. */ -}}
-    {{- $dir := $.chezmoi.destDir -}}
-    {{- range initial (splitList "/" $path) -}}
-      {{- $dir = joinPath $dir . -}}
-      {{- $info := lstat $dir -}}
-      {{- if or (not $info) (ne $info.type "dir") -}}
-        {{- $dir = "" -}}
-        {{- break -}}
-      {{- end -}}
+  {{- /* Do not traverse a symlinked parent, even when its contents match. */ -}}
+  {{- $dir := $.chezmoi.destDir -}}
+  {{- range initial (splitList "/" $path) -}}
+    {{- $dir = joinPath $dir . -}}
+    {{- $info := lstat $dir -}}
+    {{- if or (not $info) (ne $info.type "dir") -}}
+      {{- $dir = "" -}}
+      {{- break -}}
     {{- end -}}
-    {{- if not $dir }}{{ continue }}{{ end -}}
+  {{- end -}}
+  {{- if not $dir }}{{ continue }}{{ end -}}
 
-    {{- $file := joinPath $.chezmoi.destDir $path -}}
-    {{- with lstat $file -}}
-      {{- if and (eq .type "file") (eq $entry.type "file") -}}
-        {{- $contents := include $file -}}
-        {{- /* A machine disabling Zsh during the upgrade can still have the 304dd69 hook. */ -}}
-        {{- $oldHook := and (eq $path ".config/zsh/fzf.zsh")
-              (eq (sha256sum $contents) "6dba35293e6393fe3ad4a709b35afb0bd62c2c147707b89720eb0071e2c02237") -}}
-        {{- if or (eq $contents $entry.contents) $oldHook -}}
-          {{- $_ := set $plan $path (dict "root" $root "hash" (sha256sum $contents)) -}}
+  {{- $file := joinPath $.chezmoi.destDir $path -}}
+  {{- with lstat $file -}}
+    {{- if and (eq .type "file") (eq $entry.type "file") -}}
+      {{- $contents := include $file -}}
+      {{- /* A machine disabling Zsh during the upgrade can still have the 304dd69 hook. */ -}}
+      {{- $oldHook := and (eq $path ".config/zsh/fzf.zsh")
+            (eq (sha256sum $contents) "6dba35293e6393fe3ad4a709b35afb0bd62c2c147707b89720eb0071e2c02237") -}}
+      {{- $matches := eq $contents (get $entry "contents") -}}
+      {{- if hasKey $entry "retired" -}}
+        {{- $matches = eq (sha256sum $contents) $entry.retired -}}
+      {{- else if and (not $matches) (eq $path ".config/fish/colors.fish") -}}
+        {{- $matches = eq $contents (includeTemplate "dot_config/fish/colors.fish.tmpl" (dict "disabledTools" (list "fzf"))) -}}
+      {{- else if and (not $matches) (has $path (list ".config/fish/integrations.fish" ".config/zsh/integrations.zsh")) -}}
+        {{- /* Rebuild the previous variant. Only a full byte match permits withdrawal. */ -}}
+        {{- $header := first (splitList "\n" $contents) -}}
+        {{- $off := splitList " " (trimPrefix "# Disabled integrations:" $header) -}}
+        {{- $source := printf "dot_%s.tmpl" (trimPrefix "." $path) -}}
+        {{- $matches = eq $contents (includeTemplate $source (dict "disabledTools" $off)) -}}
+      {{- end -}}
+      {{- if or $matches $oldHook -}}
+        {{- $item := dict "root" $root "hash" (sha256sum $contents) -}}
+        {{- if and (hasKey $entry "retired") (eq $root ".config/fish") -}}
+          {{- $_ := set $item "legacyFish" true -}}
         {{- end -}}
-      {{- else if and (eq $.chezmoi.os "windows") (eq .type "symlink") (eq $entry.type "symlink") -}}
-        {{- $_ := set $plan $path (dict "root" $root "link" $entry.linkname) -}}
+        {{- $_ := set $plan $path $item -}}
       {{- end -}}
+    {{- else if and (eq $.chezmoi.os "windows") (eq .type "symlink") (eq $entry.type "symlink") -}}
+      {{- $_ := set $plan $path (dict "root" $root "link" $entry.linkname) -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
