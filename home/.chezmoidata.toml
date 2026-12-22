@@ -24,7 +24,6 @@ claude = [".claude"]
 powershell = ["Documents/PowerShell"]
 windows-terminal = ["AppData/Local/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe"]
 codex = [".codex"]
-rex = [".config/rex"]
 
 # Only toolPaths can be disabled. Commands are looked up without running them.
 [toolCommands]

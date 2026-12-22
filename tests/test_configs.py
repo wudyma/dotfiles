@@ -1,5 +1,4 @@
 """Parse application configs and load code without plugins or network access."""
-import base64
 import json
 import os
 import plistlib
@@ -71,21 +70,12 @@ class ConfigTests(unittest.TestCase):
             palette = base['palettes']['pulse']
             self.assertEqual(settings['profiles']['defaults']['colorScheme'], 'Pulse')
             scheme, = [item for item in settings['schemes'] if item['name'] == 'Pulse']
-            themes = home / '.config/rex/themes'
-            iterm = (themes / 'Pulse.itermcolors').read_bytes()
-            page = (themes / 'Pulse.html').read_text(encoding='utf-8')
-            self.assertIn('base64,' + base64.b64encode(iterm).decode(), page)
-            self.assertIn('Merino Dark', page)
-            rex = plistlib.loads(iterm)
             merino = ('484F58 FF7B72 3FB950 D29922 58A6FF BC8CFF 39C5CF B1BAC4 '
                       '6E7681 FFA198 56D364 E3B341 79C0FF D2A8FF 56D4DD FFFFFF').split()
             roaming = home / 'AppData/Roaming'
             for i, color in enumerate(('black', 'red', 'green', 'yellow', 'blue', 'purple', 'cyan', 'white')):
                 for offset, key in ((0, color), (8, 'bright' + color.title())):
-                    rgb = rex[f'Ansi {i + offset} Color']
-                    value = '#' + ''.join(f'{round(rgb[c + " Component"] * 255):02X}' for c in ('Red', 'Green', 'Blue'))
-                    self.assertEqual(value, '#' + merino[i + offset])
-                    self.assertEqual(scheme[key], value)
+                    self.assertEqual(scheme[key], '#' + merino[i + offset])
             self.assertEqual(scheme['cursorColor'], palette['signal'])
             self.assertEqual(scheme['selectionBackground'], '#1C354B')
             syntax = (roaming / 'bat/themes/Pulse.tmTheme').read_bytes()
@@ -122,8 +112,8 @@ class ConfigTests(unittest.TestCase):
                     self.assertEqual(layout['directory']['truncation_symbol'], '')
                     self.assertEqual(layout['git_branch']['truncation_length'], 12)
                     self.assertEqual(layout['git_branch']['format'], base['git_branch']['format'])
-            managed = chezmoi('managed', disabled=['powershell', 'starship', 'windows-terminal', 'codex', 'rex'])
-            for name in ('Pulse.ps1', 'pulse-medium', 'pulse-session.toml', 'WindowsTerminal_', '.codex', '.config/rex'):
+            managed = chezmoi('managed', disabled=['powershell', 'starship', 'windows-terminal', 'codex'])
+            for name in ('Pulse.ps1', 'pulse-medium', 'pulse-session.toml', 'WindowsTerminal_', '.codex'):
                 self.assertNotIn(name, managed)
 
     @unittest.skipUnless(shutil.which('chezmoi'), 'chezmoi is not installed')

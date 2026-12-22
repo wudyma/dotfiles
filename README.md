@@ -455,13 +455,8 @@ The fzf defaults respect local `FZF_DEFAULT_OPTS`, `FZF_DEFAULT_OPTS_FILE` and
 | Codex | Run `/theme` and choose Pulse for fenced code and diffs. |
 | Claude Code | Run `/theme` and choose Pulse for the interface and diffs. |
 
-The optional `~/.config/rex/themes/Pulse.itermcolors` file keeps Merino’s
-16 colors with a cyan cursor and dark blue selection. To preview or download
-it from a remote Linux block, run `ropen ~/.config/rex/themes/Pulse.html`.
-No import is needed with the built-in theme.
-
-The `codex` and `rex` groups only ship themes. AI theme selections, login
-data and Rex client preferences stay local. If you use a custom AI config
+Rex client preferences, AI theme selections and login data stay local.
+The `codex` group only ships a theme. If you use a custom AI config
 directory, copy the theme to its `themes` subdirectory. Before opting out,
 select a built-in theme in the client.
 

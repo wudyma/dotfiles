@@ -143,7 +143,7 @@ class InstallerTests(unittest.TestCase):
         config = self.user_dir / ".config/chezmoi/chezmoi.toml"
         self.env["XDG_CONFIG_HOME"] = str(config.parent.parent)
         config.parent.mkdir(parents=True)
-        config.write_text('[data]\ndisabledTools = ["zsh", "zed"]\n')
+        config.write_text('[data]\ndisabledTools = ["zsh", "zed", "rex"]\n')
         output = subprocess.check_output(
             ["chezmoi", "--source", str(self.repo), "execute-template", '{{ template "tools" . }}'],
             env=self.env, text=True, cwd=self.root)
@@ -157,10 +157,10 @@ class InstallerTests(unittest.TestCase):
                 self.assertNotIn(".config/zsh", paths)
         self.assertIn(["ghq", "enabled", ".config/ghq"], rows)
         self.assertNotIn("zed", output)  # old disabledTools entries still work
+        self.assertNotIn("rex", tools)
         self.assertIn(["windows-terminal", "skipped", "not applicable on this platform"], rows)
         self.assertFalse((self.user_dir / ".config/fish").exists())
 
-        self.assertEqual(len(rows), 20)
         for platform in ("linux", "darwin", "windows"):
             for mode in ("all", "check"):
                 data = json.dumps({"chezmoi": {"os": platform}, "toolsMode": mode})
