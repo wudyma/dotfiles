@@ -5,10 +5,6 @@ local tabs = require("wudyma.utils.tabline")
 local lualine_utils = require("wudyma.utils.lualine")
 local lazygit_utils = require("wudyma.utils.lazygit")
 
-require("solarized-osaka").setup({
-	style = "vivid",
-	transparent = true,
-})
 require("github-theme").setup({
 	options = {
 		transparent = true,
@@ -32,6 +28,18 @@ vim.o.showtabline = 1
 vim.o.tabline = "%!v:lua.require('wudyma.utils.tabline').render()"
 
 require("snacks").setup({
+	bigfile = {
+		enabled = true,
+		size = 1536 * 1024,
+		line_length = 1000,
+		setup = function(ctx)
+			vim.b[ctx.buf].completion = false
+			vim.b[ctx.buf].snacks_indent = false
+			vim.bo[ctx.buf].syntax = ""
+			vim.opt_local.foldmethod = "manual"
+			vim.opt_local.statuscolumn = ""
+		end,
+	},
 	indent = { enabled = true },
 	scroll = { enabled = false },
 	picker = {
@@ -209,7 +217,7 @@ require("codediff").setup({
 		char_delete = palette.minus_word,
 	},
 	explorer = {
-		width = 50,
+		width = 32,
 		auto_open_on_cursor = true,
 		view_mode = "tree", -- "list" or "tree"
 		line_stats = {
@@ -221,20 +229,31 @@ require("codediff").setup({
 		compact_context_lines = 8,
 		compact_sync_folds = true, -- open/close folds in both panes together
 	},
-	keymaps = {
-		view = {},
-	},
 })
+
+-- Adapt new review sessions to the current Rex pane, including after a resize.
+local function review_layout()
+	local narrow = vim.o.columns < 120
+	local height = math.max(4, math.min(10, math.floor(vim.o.lines / 4)))
+	require("codediff.config").setup({
+		diff = { layout = narrow and "inline" or "side-by-side" },
+		explorer = { position = narrow and "bottom" or "left", height = height },
+		history = { height = height },
+	})
+end
+review_layout()
+vim.api.nvim_create_autocmd("VimResized", { callback = review_layout })
 
 vim.diagnostic.config({
 	underline = true,
 	update_in_insert = false,
 	virtual_text = {
-		spacing = 4,
+		severity = vim.diagnostic.severity.ERROR,
+		spacing = 2,
 		source = "if_many",
 		prefix = "•",
 		format = function(diagnostic)
-			return diagnostic.message .. (diagnostic.code and " [" .. diagnostic.code .. "]" or "")
+			return diagnostic.message:match("[^\n]+")
 		end,
 	},
 	severity_sort = true,

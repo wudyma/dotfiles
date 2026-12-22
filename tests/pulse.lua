@@ -2,10 +2,63 @@
 
 local pulse = require("wudyma.config.pulse")
 local p = require("wudyma.config.palette")
+-- Reproduce the upstream class link and a filetype-specific fallback on theme reload.
+vim.api.nvim_set_hl(0, "@lsp.type.class", { link = "@function" })
+vim.api.nvim_set_hl(0, "@variable.member.python", { fg = p.text })
 pulse.apply()
 local function color(group, key)
-	return string.format("#%06X", vim.api.nvim_get_hl(0, { name = group })[key])
+	return string.format("#%06X", vim.api.nvim_get_hl(0, { name = group, link = false })[key])
 end
+for group, expected in pairs({
+	["@lsp.type.class"] = p.path,
+	["@lsp.type.interface"] = p.path,
+	["@lsp.type.struct"] = p.path,
+	["@lsp.type.typeParameter"] = p.path,
+	["@lsp.type.method"] = p.blue,
+	["@lsp.type.function"] = p.blue,
+	["@lsp.type.parameter"] = p.branch,
+	["@lsp.type.decorator"] = p.branch,
+	["@lsp.type.namespace"] = p.module,
+	["@lsp.type.module"] = p.module,
+	["@module.python"] = p.module,
+	["@module.builtin.lua"] = p.module,
+	["@variable.import"] = p.secondary,
+	["@keyword.function"] = p.branch,
+	["@keyword.operator"] = p.branch,
+	["@keyword.exception"] = p.branch,
+	["@constructor"] = p.path,
+	["@string"] = p.added,
+	["@string.regexp"] = p.path,
+	["@lsp.type.regexp"] = p.path,
+	["@lsp.typemod.string.documentation"] = p.comment,
+	["@lsp.typemod.string.escapeSequence"] = p.warm,
+	["@lsp.type.property"] = p.member,
+	["@lsp.type.enumMember"] = p.warm,
+	["@lsp.typemod.variable.readonly"] = p.warm,
+	["@lsp.typemod.property.readonly"] = p.warm,
+	["@variable.member.python"] = p.member,
+	["@property.lua"] = p.member,
+	["@type.builtin.python"] = p.path,
+	["@variable"] = p.text,
+	["@variable.parameter"] = p.branch,
+	["@variable.builtin"] = p.secondary,
+}) do
+	assert(color(group, "fg") == expected, group)
+end
+for _, group in ipairs({
+	"@lsp.type.selfParameter",
+	"@lsp.type.clsParameter",
+	"@lsp.type.selfKeyword",
+	"@variable.builtin.python",
+}) do
+	assert(color(group, "fg") == p.muted, group)
+	assert(vim.api.nvim_get_hl(0, { name = group, link = false }).italic, group)
+end
+-- ty sometimes returns a generic variable token for a field.
+assert(not vim.api.nvim_get_hl(0, { name = "@lsp.type.variable", link = false }).fg)
+assert(not vim.api.nvim_get_hl(0, { name = "@lsp.type.string.python", link = false }).fg)
+assert(vim.api.nvim_get_hl(0, { name = "@lsp.typemod.string.documentation", link = false }).italic)
+assert(p.module ~= p.secondary and p.module ~= p.member and p.module ~= p.text)
 assert(color("DiagnosticVirtualTextError", "fg") == p.alert)
 assert(color("Visual", "bg") == p.selection)
 assert(color("@function.call", "fg") == p.blue)

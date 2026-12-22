@@ -1,11 +1,11 @@
 {{- $pulse := include "dot_config/starship.toml" | fromToml -}}
 {{- /* Keep the host and exit code visible. Fish can hide the right prompt as input grows. */ -}}
-{{- $_ := set $pulse "format" (replace "$fill$python$conda$cmd_duration" "" $pulse.format) -}}
+{{- $_ := set $pulse "format" (replace "$fill${env_var.PULSE_PROJECT}$python$conda$cmd_duration" "" $pulse.format) -}}
 {{- if eq .chezmoi.os "windows" -}}
   {{- /* PowerShell has no right prompt. Keep the environment next to the exit code. */ -}}
-  {{- $_ := set $pulse "format" (replace "$status" "$python$conda$status" $pulse.format) -}}
+  {{- $_ := set $pulse "format" (replace "$status" "${env_var.PULSE_PROJECT}$python$conda$status" $pulse.format) -}}
 {{- else -}}
-  {{- $_ := set $pulse "right_format" "$python$conda" -}}
+  {{- $_ := set $pulse "right_format" "${env_var.PULSE_PROJECT}$python$conda" -}}
 {{- end -}}
 {{- $_ := set $pulse.directory "truncation_length" 1 -}}
 {{- $_ := set $pulse.directory "truncation_symbol" "" -}}

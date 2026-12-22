@@ -43,6 +43,7 @@ Library
 .config/fish/vendor/fzf/README.md
 .config/fish/functions/_*
 .config/nvim/*lock.json
+.config/nvim/nvim.log
 .config/nvim/lazyvim.json
 .config/nvim/lua/wudyma/plugins/local.lua
 .config/yazi/flavors

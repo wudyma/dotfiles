@@ -74,6 +74,9 @@ function cmg() {
 }
 
 source "$ZDOTDIR/integrations.zsh"
+if (( $+commands[nvim] )) && [[ -f "$HOME/.config/project-env/shell.lua" ]]; then
+    source "$ZDOTDIR/project.zsh"
+fi
 
 # Load after fzf, zoxide, and prompt widgets, as required by the plugin.
 zsh_highlight_file="${ZSH_CUSTOM:-$ZSH/custom}/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"

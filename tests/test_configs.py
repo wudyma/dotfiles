@@ -106,7 +106,7 @@ class ConfigTests(unittest.TestCase):
                 layout = tomllib.loads(config.read_text(encoding='utf-8'))
                 self.assertEqual(layout['palettes'], base['palettes'])
                 self.assertEqual('$cmd_duration' in layout['format'], name == 'pulse-medium')
-                self.assertIn('$python$conda', layout['format'])
+                self.assertIn('${env_var.PULSE_PROJECT}$python$conda', layout['format'])
                 self.assertNotIn('right_format', layout)
                 if name.startswith('pulse-medium'):
                     self.assertEqual(layout['directory']['truncation_symbol'], '')
@@ -147,7 +147,7 @@ class ConfigTests(unittest.TestCase):
                                capture_output=True, check=True, timeout=10)
 
     @unittest.skipUnless(shutil.which('nvim') and shutil.which('chezmoi'), 'requires nvim and chezmoi')
-    def test_pulse_neovim_highlights_and_tabs(self):
+    def test_neovim_pulse_and_context(self):
         with tempfile.TemporaryDirectory(prefix='pulse tabs ') as temporary:
             root = Path(temporary)
             config = root / '.config'
@@ -157,8 +157,13 @@ class ConfigTests(unittest.TestCase):
                        XDG_DATA_HOME=str(root / 'share'))
             subprocess.run(['chezmoi', '--source', str(REPO), '--no-tty', 'apply', '--include=dirs,files',
                             str(config / 'nvim')], cwd=root, env=env, check=True)
+            for script in ('pulse.lua', 'nvim-context.lua'):
+                subprocess.run(['nvim', '--headless', '-u', 'NONE', '-i', 'NONE', '-n', '-l',
+                                str(REPO / 'tests' / script)], env=env, cwd=root, check=True, timeout=10)
+            # Use installed parser binaries when available, keeping config and state isolated.
+            env['XDG_DATA_HOME'] = os.environ.get('XDG_DATA_HOME') or str(Path.home() / '.local/share')
             subprocess.run(['nvim', '--headless', '-u', 'NONE', '-i', 'NONE', '-n', '-l',
-                            str(REPO / 'tests/pulse.lua')], env=env, cwd=root, check=True, timeout=10)
+                            str(REPO / 'tests/nvim-imports.lua')], env=env, cwd=root, check=True, timeout=10)
 
     def test_git_attributes_for_windows_scripts(self):
         paths = ('example.cmd', 'example.CMD', 'example.bat', 'example.BAT', 'example.sh')
@@ -277,6 +282,13 @@ class ConfigTests(unittest.TestCase):
             self.assertTrue(left.startswith('\n◆ ' + host), left)
             self.assertIn('py312  12s  ×1\n╰❯ ', left)
             self.assertEqual(history, host + ' ~ › ')
+            env['PULSE_PROJECT'] = 'py 3.13'
+            for width in (60, 80, 110):
+                left, right, _ = render('ls', cols=width)
+                self.assertEqual((left + right).count('py 3.13'), 1)
+                self.assertNotIn('py312', left + right)
+                self.assertEqual('py 3.13' in right, width < 100)
+            del env['PULSE_PROJECT']
             env.update(TERM_PROGRAM='', REX_BLOCK='test')
             self.assertTrue(render('codex')[0].startswith('◆ ' + host))
             env.update(TERM_PROGRAM='rex', REX_BLOCK='')

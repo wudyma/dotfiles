@@ -1,4 +1,5 @@
 ---@type vim.lsp.Config
 return {
-	cmd = { "oxlint", "--lsp" },
+	-- Keep lspconfig's project-local executable detection.
+	workspace_required = true,
 }

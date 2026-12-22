@@ -7,7 +7,7 @@ add_newline = false
 format = """
 ${env_var.PULSE_GAP}${env_var.PULSE_HOST}($username$hostname )\
 $directory$git_branch$git_commit$git_state$git_status\
-$fill$python$conda$cmd_duration$status\
+$fill${env_var.PULSE_PROJECT}$python$conda$cmd_duration$status\
 $line_break[╰](line)$character"""
 continuation_prompt = '[│](line)  '
 
@@ -39,6 +39,8 @@ minus_word = '#62303F'
 plus_text = '#ACECD0'
 minus_text = '#FFB5C0'
 secondary = '#B9C7D5'
+module = '#7DD3C7'
+member = '#C7DAEA'
 gutter = '#798DA3'
 
 [env_var.PULSE_GAP]
@@ -99,7 +101,15 @@ diverged = ' ↑${ahead_count}↓${behind_count}'
 [fill]
 symbol = ' '
 
+[env_var.PULSE_PROJECT]
+format = '[  $env_value](muted)'
+
 [python]
+# Only render manually activated environments when the project chip is absent.
+detect_extensions = []
+detect_files = []
+detect_folders = []
+detect_env_vars = ['!PULSE_PROJECT', 'VIRTUAL_ENV']
 format = '([  $virtualenv](muted))'
 
 [conda]

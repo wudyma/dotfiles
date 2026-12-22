@@ -15,6 +15,10 @@ $colorsFile = Join-Path $PSScriptRoot 'Colors.ps1'
 if (Test-Path -LiteralPath $colorsFile -PathType Leaf) { . $colorsFile }
 $zoxideFile = Join-Path $PSScriptRoot 'Zoxide.ps1'
 if (Test-Path -LiteralPath $zoxideFile -PathType Leaf) { . $zoxideFile }
+if ((Get-Command nvim -CommandType Application -ErrorAction SilentlyContinue) -and
+    (Test-Path -LiteralPath (Join-Path $HOME '.config/project-env/shell.lua'))) {
+    . (Join-Path $PSScriptRoot 'Project.ps1')
+}
 if (Get-Command starship -ErrorAction SilentlyContinue) {
     . (Join-Path $PSScriptRoot 'Pulse.ps1')
 }

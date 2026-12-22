@@ -296,6 +296,42 @@ New Oh My Zsh installations use `$XDG_DATA_HOME/oh-my-zsh` (normally
 are supported. With Oh My Zsh, new history and completion cache files use
 the XDG state and cache directories. Existing `~/.zsh_history` is reused.
 
+### Project environments
+
+Fish, Zsh and PowerShell run the [shared resolver](home/dot_config/project-env/project.lua)
+at interactive startup and on directory changes. It uses Neovim's built-in Lua
+runtime through `nvim -l` without loading editor plugins. Pulse displays one
+project label such as `py 3.13`, `bun 1.4.5` or `go 1.25`. It stays quiet
+outside projects. A label identifies a project even before you trust it.
+
+Run `project-env trust` once in a repository you control. This allows local
+executables to take precedence on PATH throughout that checkout. Decisions
+are local to the canonical Git root or the nearest project root outside Git,
+under `~/.local/state/project-env/`. Review them when reusing a checkout path.
+Run `project-env untrust` to revoke access or `project-env` to refresh after
+installing dependencies. Other open shells refresh on their next directory change.
+Add `project-env` to `disabledTools` to disable the integration.
+
+- A Python project uses an existing `.venv` and sets `VIRTUAL_ENV`. Manual
+  environments and Conda take precedence in the shell. A new uv checkout
+  needs `uv sync` before it can supply a working environment.
+- Bun and Node workspaces use the closest `node_modules/.bin` first, then
+  parent bins up to the lockfile. The nearest project wins when switching
+  between a workspace and a nested Python project.
+- Ruby and PHP can supply `bin` and `vendor/bin`. Rust, Go, JVM, .NET, C/C++,
+  Zig, Swift, Deno, Elixir, Dart, Julia and Lua have project markers too.
+  Go, Rust, JVM and Ruby versions come from project declarations when present.
+  Language toolchains keep control of runtime selection.
+- To add a language, extend the resolver's `rules` table with a label and
+  marker filenames. Optional fields specify filetypes, a version file and a
+  local binary directory. Directory changes never install packages, source
+  activation scripts or run project tasks.
+
+Neovim resolves each file independently. Use `:ProjectInfo` to check the
+project, interpreter, local TypeScript SDK and attached language servers.
+The trust setting controls PATH and the project Ruff binary. Editor plugins
+and language servers have their own trust behavior.
+
 ### Project navigation
 
 In Fish, Zsh and PowerShell, press `Ctrl+F` to search the repositories listed
@@ -511,6 +547,9 @@ An explicit custom `STARSHIP_CONFIG` bypasses the Pulse hooks.
 After full setup, restart your terminal. On first launch, Neovim installs plugins
 with `vim.pack` and records their revisions in a local `nvim-pack-lock.json`. To
 review plugin updates, run `:lua vim.pack.update()`.
+After applying a Neovim upgrade, close the editor and preview retired plugins
+with `uv run install/cleanup-nvim.py`. Add `--apply` to back up matching files
+and update the local lockfile. [Details](home/dot_config/nvim/README.md).
 
 ## Maintenance and validation
 

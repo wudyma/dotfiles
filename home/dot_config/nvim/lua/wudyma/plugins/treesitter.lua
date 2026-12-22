@@ -5,43 +5,32 @@ if vim.fn.has("win32") == 1 and vim.fn.executable("cl.exe") == 0 then
 end
 
 local ensure_installed = {
-	"astro",
 	"bash",
-	"c",
-	"cmake",
-	"cpp",
 	"css",
 	"diff",
 	"fish",
 	"gitignore",
-	"go",
-	"graphql",
 	"html",
-	"http",
-	"java",
 	"javascript",
 	"jsdoc",
 	"json",
+	"latex",
+	"bibtex",
 	"lua",
 	"luadoc",
 	"luap",
 	"markdown",
 	"markdown_inline",
-	"php",
-	"printf",
 	"python",
 	"query",
 	"regex",
 	"rust",
 	"scss",
-	"sql",
-	"svelte",
 	"toml",
 	"tsx",
 	"typescript",
 	"vim",
 	"vimdoc",
-	"xml",
 	"yaml",
 }
 
@@ -60,7 +49,7 @@ else
 	})
 end
 
-require("treesitter-autoinstall").setup()
+require("treesitter-autoinstall").setup({ ignore = { "bigfile" } })
 
 -- MDX has no parser of its own; render it with the Markdown one.
 vim.filetype.add({
@@ -74,6 +63,9 @@ local treesitter_group = vim.api.nvim_create_augroup("TreesitterStart", { clear 
 vim.api.nvim_create_autocmd("FileType", {
 	group = treesitter_group,
 	callback = function(ev)
+		if ev.match == "bigfile" then
+			return
+		end
 		local lang = vim.treesitter.language.get_lang(ev.match)
 		if not lang or not vim.treesitter.language.add(lang) then
 			return

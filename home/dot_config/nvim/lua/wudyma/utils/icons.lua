@@ -37,7 +37,6 @@ local M = {
     Collapsed     = " ",
     Constant      = "󰏿 ",
     Constructor   = " ",
-    Copilot       = " ",
     Enum          = " ",
     EnumMember    = " ",
     Event         = " ",

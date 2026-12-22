@@ -31,13 +31,6 @@ map({
 -- LSP
 local Snacks = require("snacks")
 map({
-	-- { "gd", vim.lsp.buf.definition, desc = "Goto Definition" },
-	-- {
-	-- 	"gr",
-	-- 	vim.lsp.buf.references,
-	-- 	desc = "References",
-	-- 	nowait = true,
-	-- },
 	{
 		"gI",
 		function()
@@ -64,8 +57,6 @@ map({
 		end,
 		desc = "Goto Source Definition / Implementation",
 	},
-	-- { "gy", vim.lsp.buf.type_definition, desc = "Goto T[y]pe Definition" },
-	-- { "gD", vim.lsp.buf.declaration, desc = "Goto Declaration" },
 	{
 		"gd",
 		function()
@@ -75,7 +66,7 @@ map({
 	},
 	{ "gD", Snacks.picker.lsp_declarations, desc = "LSP Goto Declaration" },
 	{ "gy", Snacks.picker.lsp_type_definitions, desc = "LSP Goto T[y]pe Definition" },
-	{ "gr", Snacks.picker.lsp_references, desc = "LSP Goto Definition" },
+	{ "grr", Snacks.picker.lsp_references, desc = "LSP References" },
 	{ "K", vim.lsp.buf.hover, desc = "Hover" },
 	{ "gK", vim.lsp.buf.signature_help, desc = "Signature Help" },
 	{
@@ -230,43 +221,44 @@ map({
 		end,
 		desc = "Open file from blamed commit",
 	},
-	{
-		"<leader>gs",
-		function()
-			local gs = require("gitsigns")
-			if #(gs.get_hunks() or {}) > 0 then
-				gs.stage_buffer()
-			else
-				gs.reset_buffer_index()
-			end
-		end,
-		desc = "Toggle stage buffer",
-	},
+})
+
+local git = require("gitsigns")
+local function confirm(prompt, action)
+	return function()
+		if vim.fn.confirm(prompt, "&Yes\n&No", 2) == 1 then
+			action()
+		end
+	end
+end
+
+local function navigate(key, direction)
+	return function()
+		if vim.wo.diff then
+			vim.cmd.normal({ key, bang = true })
+		else
+			git.nav_hunk(direction)
+		end
+	end
+end
+
+map({
+	{ "]c", navigate("]c", "next"), desc = "Next change" },
+	{ "[c", navigate("[c", "prev"), desc = "Previous change" },
+	{ "<leader>gd", git.preview_hunk_inline, desc = "Preview change inline" },
 	{
 		"<leader>gh",
 		function()
-			require("gitsigns").stage_hunk()
+			if require("wudyma.utils.context").current_hunk() then
+				git.stage_hunk()
+			end
 		end,
-		desc = "Toggle stage hunk",
+		desc = "Stage current change",
 	},
-})
-
--- MiniDiff
-map({
-	{
-		"<leader>gd",
-		function()
-			local MiniDiff = require("mini.diff")
-			MiniDiff.toggle_overlay()
-		end,
-		desc = "Toggle MiniDiff overlay",
-	},
-})
-
--- CodeDiff
-map({
-	{ "<leader>dv", "<cmd>CodeDiff<cr>", desc = "Toggle CodeDiff" },
-	-- File history
-	{ "<leader>dh", "<cmd>CodeDiff history %<cr>", desc = "File history (current file)" },
-	{ "<leader>dH", "<cmd>CodeDiff history<cr>", desc = "File history (repo)" },
+	{ "<leader>gr", confirm("Discard this unstaged change?", git.reset_hunk), desc = "Discard current change" },
+	{ "<leader>gs", git.stage_buffer, desc = "Stage current buffer" },
+	{ "<leader>gu", confirm("Unstage this file?", git.reset_buffer_index), desc = "Unstage current file" },
+	{ "<leader>dv", "<cmd>CodeDiff<cr>", desc = "Review repository changes" },
+	{ "<leader>dh", "<cmd>CodeDiff history %<cr>", desc = "File history" },
+	{ "<leader>dH", "<cmd>CodeDiff history<cr>", desc = "Repository history" },
 })

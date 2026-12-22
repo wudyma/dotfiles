@@ -1,5 +1,8 @@
 # Destination paths for per-machine opt-outs in chezmoi.toml.
 [toolPaths]
+project-env = [
+    ".config/project-env", ".config/fish/project.fish", ".config/zsh/project.zsh", "Documents/PowerShell/Project.ps1",
+]
 zsh = [".zshenv", ".config/zsh"]
 fish = [".config/fish"]
 starship = [".config/starship", ".config/starship.toml"]
@@ -27,6 +30,7 @@ codex = [".codex"]
 
 # Only toolPaths can be disabled. Commands are looked up without running them.
 [toolCommands]
+project-env = "nvim"
 powershell = "pwsh"
 windows-terminal = "wt"
 remote-preview = "preview"
@@ -39,6 +43,7 @@ nvim = ["git", "rg", "fd", "tree-sitter"]
 yazi = ["nvim"]
 
 [toolIntegrations]
+project-env = "fish, zsh, powershell, starship, nvim"
 delta = "git, lazygit, cm diff"
 fzf = "shell key bindings, ghq picker"
 ghq = "git, shell project picker"

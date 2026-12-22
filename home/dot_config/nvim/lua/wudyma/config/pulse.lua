@@ -2,7 +2,6 @@ local p = require("wudyma.config.palette")
 local M = {}
 
 -- Keep GitHub's plugin support and let the terminal supply the canvas.
--- ColorScheme also fires on a manual switch back from Solarized.
 function M.apply()
 	for i, color in ipairs(p.ansi) do
 		vim.g["terminal_color_" .. (i - 1)] = color
@@ -14,8 +13,8 @@ function M.apply()
 	end
 
 	paint("Normal NormalNC", { fg = p.text })
-	paint("NormalFloat Pmenu", { fg = p.text, bg = p.panel })
-	paint("FloatBorder WinSeparator SnacksPickerBorder", { fg = p.edge })
+	paint("NormalFloat Pmenu BlinkCmpMenu BlinkCmpDoc", { fg = p.text, bg = p.panel })
+	paint("FloatBorder WinSeparator SnacksPickerBorder BlinkCmpDocBorder", { fg = p.edge })
 	paint("PulseActiveBorder", { fg = p.line })
 	paint("FloatTitle Title Directory", { fg = p.path, bold = true })
 	paint("LineNr FoldColumn", { fg = p.gutter })
@@ -24,7 +23,7 @@ function M.apply()
 	paint("CursorLineNr", { fg = p.path, bold = true })
 	paint("PulseFocus", { fg = p.signal, bold = true })
 	paint("Cursor lCursor", { fg = p.surface, bg = p.signal })
-	paint("Visual PmenuSel SnacksPickerListCursorLine", { bg = p.selection })
+	paint("Visual PmenuSel SnacksPickerListCursorLine BlinkCmpMenuSelection", { bg = p.selection })
 	paint("Search", { fg = p.path, bg = p.selection })
 	paint("SnacksPickerMatch PmenuMatch", { fg = p.path, bold = true })
 	paint("PmenuMatchSel", { fg = p.signal, bg = p.selection, bold = true })
@@ -42,18 +41,74 @@ function M.apply()
 	paint("PulseMuted SnacksPickerDir", { fg = p.muted })
 	paint("SnacksIndent", { fg = p.edge })
 	paint("SnacksIndentScope", { fg = p.line })
-	paint("BlinkCmpGhostText CopilotSuggestion", { fg = p.suggestion })
+	paint("BlinkCmpGhostText", { fg = p.suggestion })
 
 	paint("Comment @comment", { fg = p.comment })
 	paint(
-		"Keyword Statement Conditional Repeat Include Boolean Constant @keyword @boolean @constant @tag",
+		"Keyword Statement Conditional Repeat Include Boolean @keyword @boolean @constant.builtin @attribute @tag",
 		{ fg = p.branch }
 	)
-	paint("Function @function @function.call @function.method @function.method.call @function.builtin", { fg = p.blue })
-	paint("Type @type @type.builtin @variable.parameter @tag.attribute", { fg = p.path })
+	paint(
+		"Function @function @function.call @function.method @function.method.call @function.builtin @function.macro",
+		{ fg = p.blue }
+	)
+	paint("Type @type @type.builtin @type.definition @constructor @tag.attribute", { fg = p.path })
+	paint("@module @module.builtin", { fg = p.module })
+	paint("@variable.builtin @variable.import", { fg = p.secondary })
+	paint("@variable.parameter", { fg = p.branch })
+	paint("@variable.parameter.builtin", { fg = p.muted, italic = true })
+	paint("@property @variable.member", { fg = p.member })
+	paint("Constant @constant", { fg = p.warm })
 	paint("String Character @string", { fg = p.added })
+	paint("@string.documentation", { fg = p.comment, italic = true })
+	paint("@string.regexp", { fg = p.path })
 	paint("Number Float @number @number.float @string.escape", { fg = p.warm })
-	paint("Identifier Operator @variable @operator @punctuation @property @variable.member", { fg = p.text })
+	paint("Identifier Operator @variable @operator @punctuation", { fg = p.text })
+
+	-- Keep language-specific GitHub theme overrides in sync with the shared captures.
+	paint(
+		"@keyword.function @keyword.operator @keyword.exception @keyword.directive @keyword.directive.rust",
+		{ link = "@keyword" }
+	)
+	paint("@variable.member.python @property.lua", { link = "@variable.member" })
+	paint("@type.builtin.python", { link = "@type.builtin" })
+	paint("@constant.builtin.rust", { link = "@constant.builtin" })
+	paint(
+		"@module.python @module.rust @module.go @module.c_sharp @module.builtin.lua @module.php @module.elixir",
+		{ link = "@module" }
+	)
+	paint("@function.builtin.lua", { link = "@function.builtin" })
+	paint(
+		"@variable.builtin.python @variable.builtin.lua @variable.builtin.cpp @variable.builtin.java @variable.builtin.php",
+		{ link = "@variable.parameter.builtin" }
+	)
+
+	-- LSP tokens inherit the same roles as Tree-sitter, including server-specific names.
+	local function tokens(capture, names)
+		for name in names:gmatch("%S+") do
+			vim.api.nvim_set_hl(0, "@lsp.type." .. name, { link = capture })
+		end
+	end
+	tokens(
+		"@type",
+		"class interface struct enum type typeParameter typeAlias builtinType trait union selfTypeKeyword constructor"
+	)
+	tokens("@function", "function method macro")
+	tokens("@module", "namespace module package")
+	tokens("@keyword", "keyword")
+	tokens("@string.regexp", "regexp")
+	paint("@lsp.typemod.string.documentation", { link = "@string.documentation" })
+	paint("@lsp.typemod.string.escapeSequence", { link = "@string.escape" })
+	tokens("@variable.parameter", "parameter")
+	tokens("@variable.parameter.builtin", "selfParameter clsParameter selfKeyword")
+	tokens("@variable.member", "property field")
+	tokens("@attribute", "decorator attribute derive")
+	tokens("@constant", "constant const enumMember")
+	tokens("@constant.builtin", "builtinConstant")
+	paint("@lsp.typemod.variable.readonly @lsp.typemod.property.readonly", { link = "@constant" })
+	-- Let syntax distinguish fields from variables and regex patterns from ordinary
+	-- Python strings. More specific tokens and modifiers still take precedence.
+	paint("@lsp.type.variable @lsp.type.variable.lua @lsp.type.string.python", {})
 
 	for severity, color in pairs({ Error = p.alert, Warn = p.warm, Info = p.blue, Hint = p.branch, Ok = p.added }) do
 		for _, kind in ipairs({ "", "Sign", "VirtualText", "VirtualLines", "Floating" }) do

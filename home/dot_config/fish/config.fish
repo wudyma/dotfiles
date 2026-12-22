@@ -83,3 +83,6 @@ end
 test -f "$config_dir/fzf.fish"; and source "$config_dir/fzf.fish"
 test -f "$config_dir/zoxide.fish"; and source "$config_dir/zoxide.fish"
 source "$config_dir/integrations.fish"
+if command -q nvim; and test -f "$HOME/.config/project-env/shell.lua"
+    source "$config_dir/project.fish"
+end

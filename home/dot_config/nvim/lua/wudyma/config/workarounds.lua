@@ -1,4 +1,7 @@
--- Temporary workarounds for upstream bugs. Remove each once fixed upstream.
+-- Neovim 0.13 checks unloaded buffers itself. Keep its native refresh handler.
+if vim.fn.has("nvim-0.13") == 1 then
+	return
+end
 
 -- Workaround for neovim/neovim#40290: the treesitter fold module refreshes every
 -- tracked buffer when 'foldminlines' is set, without checking the buffer is

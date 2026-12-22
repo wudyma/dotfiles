@@ -14,26 +14,17 @@ require("blink.cmp").setup({
 		},
 		menu = {
 			border = "none",
+			max_height = 8,
 			draw = {
 				treesitter = { "lsp" },
 			},
 		},
 		documentation = {
 			auto_show = true,
-			auto_show_delay_ms = 200,
-		},
-		ghost_text = {
-			-- TODO: Specify AI completion
-			enabled = vim.g.ai_cmp,
+			auto_show_delay_ms = 350,
+			window = { border = "rounded" },
 		},
 	},
-
-	-- sources = {
-	--   -- adding any nvim-cmp sources here will enable them
-	--   -- with blink.compat
-	--   compat = {},
-	--   default = { "lsp", "path", "snippets", "buffer" },
-	-- },
 
 	cmdline = {
 		enabled = true,
@@ -55,7 +46,8 @@ require("blink.cmp").setup({
 
 	keymap = {
 		preset = "enter",
-		["c-y"] = { "select_and_accept" },
+		["<C-y>"] = { "select_and_accept", "fallback" },
+		["<C-k>"] = false,
 	},
 
 	appearance = {
@@ -67,22 +59,15 @@ require("mini.pairs").setup({
 	modes = { insert = true, command = true, terminal = false },
 })
 
-require("mini.diff").setup({
-	view = {
-		-- show whole reference part above whole buffer part, as in `git diff`
-		overlay_style = "hunk",
-	},
-	mappings = {
-		-- same keymaps as codediff.nvim
-		goto_next = "]c",
-		goto_prev = "[c",
-	},
-})
 -- Comments
 require("todo-comments").setup()
 
 -- Git integration
-require("gitsigns").setup()
+require("gitsigns").setup({
+	on_attach = function(buf)
+		return vim.bo[buf].filetype ~= "bigfile"
+	end,
+})
 require("gitlinker").setup()
 
 -- Formatting
@@ -106,26 +91,24 @@ require("conform").setup({
 		yaml = oxfmtFormatter,
 		less = oxfmtFormatter,
 		scss = oxfmtFormatter,
-		["markdown.mdx"] = oxfmtFormatter,
+		mdx = oxfmtFormatter,
 		lua = { "stylua" },
 		sh = { "shfmt" },
 		fish = { "fish_indent" },
 	},
 	formatters = {
 		oxfmt = {
-			-- Treat oxfmt as available only when the project has an oxfmt config
-			-- (.oxfmtrc.json / .oxfmtrc.jsonc). Without it, oxfmt is skipped and the
-			-- formatter list falls back to prettier.
+			-- Only prefer oxfmt in a configured project.
 			require_cwd = true,
 		},
 	},
 	format_on_save = function(bufnr)
-		if vim.b[bufnr].disable_autoformat then
+		if vim.b[bufnr].disable_autoformat or vim.bo[bufnr].filetype == "bigfile" then
 			return
 		end
 		return {
 			timeout_ms = 500,
-			lsp_fallback = true,
+			lsp_format = "fallback",
 		}
 	end,
 })
@@ -134,6 +117,7 @@ require("conform").setup({
 vim.lsp.document_color.enable(false)
 require("nvim-highlight-colors").setup({
 	render = "background",
+	exclude_filetypes = { "bigfile" },
 	enable_hex = true,
 	enable_short_hex = true,
 	enable_rgb = true,

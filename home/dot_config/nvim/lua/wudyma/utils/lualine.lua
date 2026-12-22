@@ -102,44 +102,7 @@ function M.layout()
 	return layout
 end
 
--- Root detection markers (similar to LazyVim)
-local root_patterns = { ".git", "lua", "package.json", "Makefile", "Cargo.toml", "go.mod", "pyproject.toml" }
-
---- Get the current working directory (normalized)
----@return string
-local function get_cwd()
-	return vim.uv.cwd() or vim.fn.getcwd()
-end
-
---- Normalize a path (resolve symlinks, ensure consistent format)
----@param path string
----@return string
-local function normalize(path)
-	if path:sub(1, 1) == "~" then
-		path = vim.fn.expand(path)
-	end
-	path = vim.uv.fs_realpath(path) or path
-	return vim.fs.normalize(path)
-end
-
---- Find the project root directory
----@return string
-local function get_root()
-	local path = vim.api.nvim_buf_get_name(0)
-	if path == "" then
-		path = get_cwd()
-	end
-	path = vim.fs.dirname(path)
-
-	-- Try to find root using vim.fs.find
-	local root = vim.fs.find(root_patterns, { path = path, upward = true })[1]
-	if root then
-		return normalize(vim.fs.dirname(root))
-	end
-
-	-- Fallback to cwd
-	return normalize(get_cwd())
-end
+local project = require("wudyma.utils.project")
 
 -- With multiple tabs, keep the directory here and the file in the tab.
 -- The read-only indicator remains available in either layout.
@@ -172,9 +135,9 @@ function M.pretty_path(opts)
 		end
 
 		-- Normalize path
-		path = normalize(path)
+		path = project.normalize(path)
 
-		local root = opts.relative == "root" and get_root() or normalize(get_cwd())
+		local root = opts.relative == "root" and project.root() or project.cwd()
 		path = vim.fs.relpath(root, path) or path
 
 		-- Split path into segments
@@ -241,8 +204,8 @@ function M.root_dir(opts)
 	}, opts or {})
 
 	local function get()
-		local cwd = normalize(get_cwd())
-		local root = get_root()
+		local cwd = project.cwd()
+		local root = project.root()
 		local name = vim.fs.basename(root)
 
 		if root == cwd then

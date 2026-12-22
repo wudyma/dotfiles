@@ -1,12 +1,13 @@
 -- Basic autocommands
 local augroup = vim.api.nvim_create_augroup("UserConfig", {})
 
--- Turn off paste mode when leaving insert
-vim.api.nvim_create_autocmd("InsertLeave", {
-	group = augroup,
-	pattern = "*",
-	command = "set nopaste",
-})
+-- Older clients need a prompt to notice edits made in another terminal.
+if vim.fn.has("nvim-0.13") == 0 then
+	vim.api.nvim_create_autocmd({ "FocusGained", "TermClose" }, {
+		group = augroup,
+		command = "checktime",
+	})
+end
 
 -- Highlight the current line on only the active buffer
 local cursorline_group = vim.api.nvim_create_augroup("CursorLine", { clear = true })
@@ -25,7 +26,7 @@ vim.api.nvim_create_autocmd("WinLeave", {
 vim.api.nvim_create_autocmd("TextYankPost", {
 	group = augroup,
 	callback = function()
-		vim.highlight.on_yank()
+		vim.hl.on_yank()
 	end,
 })
 

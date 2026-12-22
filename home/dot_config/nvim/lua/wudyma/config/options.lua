@@ -25,10 +25,9 @@ vim.opt.showmatch = true -- Highlight matching brackets
 vim.opt.matchtime = 2 -- How long to show matching bracket
 vim.opt.cmdheight = 0 -- Command line height
 vim.opt.completeopt = "menuone,noinsert,noselect" -- Completion options
-vim.opt.pumheight = 10 -- Popup menu height
-vim.opt.pumblend = 10 -- Popup menu transparency
+vim.opt.pumheight = 8 -- Popup menu height
+vim.opt.pumblend = 0 -- Popup menu transparency
 vim.opt.winborder = "rounded" -- The default border style of floating windows
--- vim.opt.lazyredraw = true                          -- Don't redraw during macros
 vim.opt.laststatus = 3
 
 -- File handling
@@ -73,10 +72,6 @@ vim.opt.splitright = true -- Vertical splits go right
 -- Key mappings
 vim.g.mapleader = " " -- Set leader key to space
 vim.g.maplocalleader = " " -- Set local leader key (NEW)
-
--- Built-in netrw
-vim.g.netrw_keepdir = 0 -- Keep the current directory and the browsing directory synced
-vim.g.netrw_localcopydircmd = "cp -r" -- Enable recursive copy of directories
 
 -- Command-line completion
 vim.opt.wildmode = "longest:full,full"

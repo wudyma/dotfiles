@@ -13,11 +13,14 @@
 | 查看已登记插件及版本 | `:lua vim.print(vim.pack.get())` |
 | 查看并更新插件 | `:lua vim.pack.update()`，检查差异后在确认缓冲区执行 `:write` |
 | 查看外部工具和安装错误 | `:Mason`、`:MasonLog` |
+| 查看当前文件的项目环境 | `:ProjectInfo` |
 | 检查语言服务 | 打开目标文件后运行 `:checkhealth vim.lsp` |
 | 查看当前文件的格式化器 | `:ConformInfo` |
 | 查询某个快捷键来自哪里 | 例如 `:verbose nmap ;f` |
 
-插件提交记录在本机配置目录的 `nvim-pack-lock.json`，Git 忽略这个文件。新机器首次安装时会重新解析插件版本。其中 Blink 使用 1.x，MiniDiff 使用上游的 `feat/grouping` 分支。
+插件提交记录在本机配置目录的 `nvim-pack-lock.json`，Git 忽略这个文件。新机器首次安装时会重新解析插件版本。默认加载 20 个插件，Blink 使用 1.x。
+
+从旧版本升级时，先执行 `cm apply` 并关闭 Neovim。在 dotfiles 仓库运行 `uv run install/cleanup-nvim.py` 预览，再加 `--apply` 将匹配原版本、没有本地源码修改的旧插件及对应服务端移到 `~/.local/state/dotfiles/nvim-retired-*/`。该目录也保留原锁文件。脚本只处理明确列出的项目，保留登录信息。Windows 下如果 Mason 使用了单独的启动脚本，按提示在 Neovim 中执行 `:MasonUninstall copilot-language-server`。
 
 ## 主题与编辑界面
 
@@ -25,9 +28,14 @@
 
 | 用途 | 做法 |
 | --- | --- |
-| 当前会话切换到透明的 Solarized Osaka | `:colorscheme solarized-osaka` |
 | 切回 Pulse | `:colorscheme github_dark_default` |
 | 更改下次启动的主题 | 修改 [plugins/ui.lua](lua/wudyma/plugins/ui.lua) 中的 `vim.cmd.colorscheme(...)` |
+
+Tree-sitter 提供基础高亮。语言服务返回语义标记后，Pulse 按符号在代码中的作用着色。类、接口和结构体用浅青色，函数和方法用蓝色，参数与装饰器用淡紫色，字段用浅蓝灰，模块和导入路径用冰青绿，只读变量和枚举成员用暖杏色。`self`、`cls`、`this` 等指代当前对象或类的名称用灰蓝斜体。
+
+例如 `import jax.numpy as jnp` 中的模块名和别名都用冰青绿。对于 `from pkg import name` 这类导入，已识别的类和函数保留各自的颜色。缺少类型信息的小写导入名用中性灰蓝。未使用的导入会随诊断提示淡化。文档字符串用灰蓝斜体，普通字符串用薄荷绿，正则表达式用浅青色，转义符用暖杏色。
+
+将光标移到符号上运行 `:Inspect`，可以查看 Tree-sitter 和语言服务分别给出了哪些标记。例如 ty 把 `self.config` 中的 `config` 标成普通变量时，Pulse 会保留 Tree-sitter 识别出的字段颜色。运行 `:ProjectInfo` 查看当前文件连接的语言服务。
 
 状态栏用透明底的 `◇ NORMAL` 标识模式。普通模式用青色，插入模式用薄荷绿，可视模式用淡紫，替换模式用珊瑚红。Git 分支沿用 Starship 的深紫色圆角底，当前标签用深蓝色圆角底。其余标签和分屏文件名保持透明，暖黄色圆点表示未保存。
 
@@ -35,7 +43,7 @@
 
 多标签时文件名和修改圆点移到标签栏，状态栏保留目录和只读标记。同名文件会补上最短的区分路径，例如 `auth/index.ts` 和 `profile/index.ts`。关闭重名标签后自动恢复短文件名。标签栏优先保留当前文件，`‹` 和 `›` 表示还有其他标签。
 
-Incline 仅标注分屏中的非活动窗口。Snacks 提供搜索和通知，诊断按严重程度排序，插入模式下暂停刷新。颜色字面量通过背景色块预览。内置终端使用 Merino Dark 的 16 色。
+Incline 仅标注分屏中的非活动窗口。Snacks 提供搜索和通知，行尾只显示错误的第一行，`;e` 列出所有诊断。插入模式下暂停刷新。颜色字面量通过背景色块预览。内置终端使用 Merino Dark 的 16 色。
 
 ## 日常编辑
 
@@ -49,10 +57,17 @@ Incline 仅标注分屏中的非活动窗口。Snacks 提供搜索和通知，�
 | 水平或垂直分屏 | `ss`、`sv`；用 `sh`、`sj`、`sk`、`sl` 移到左、下、上、右窗口 |
 | 新建、下一个、上一个标签页 | `te`、`Tab`、`Shift-Tab` |
 | 复制带行号的相对路径、绝对路径 | `<leader>yf`、`<leader>yp` |
-| 复制选区为 Markdown 代码块 | 可视模式下按 `<leader>cc` |
+| 复制选区、路径和行号范围 | 可视模式下按 `<leader>yc`，也保留 `<leader>cc` |
+| 复制当前文件全部诊断、光标所在的未暂存差异块 | `<leader>yd`、`<leader>yh` |
 | 查看项目的 package.json、清理隐藏缓冲区 | `<leader>j`、`<leader>bd` |
 
-有几处编辑键改变了 Vim 的默认行为。`dw` 向后删除一个词，`Ctrl-a` 全选，`+` 和 `-` 用于数字增减。`x` 使用黑洞寄存器，`<leader>p` 从寄存器 0 粘贴最近复制的内容。
+`Ctrl-a` 全选，`+` 和 `-` 用于数字增减。`x` 使用黑洞寄存器，`<leader>p` 从寄存器 0 粘贴最近复制的内容。
+
+### 与 Codex 和 Claude Code 协作
+
+在 Rex 的另一个分屏中打开 CLI。用 `<leader>yf` 复制 `src/auth.ts:42`，或选中代码后用 `<leader>yc` 复制带 `src/auth.ts:42-48` 的 Markdown 代码块。复制操作只写入剪贴板，由你选择粘贴和发送的内容。诊断和差异也可能包含敏感信息。
+
+外部工具写入文件时，Neovim 0.13 可自动刷新未修改的缓冲区。需要手动检查时运行 `:checktime`。先用 `<leader>dv` 查看全部改动，再用 `]c`、`[c` 和 `<leader>gh` 逐块审查并暂存。
 
 ### 在 Rex 和本地终端之间复制
 
@@ -66,20 +81,28 @@ Incline 仅标注分屏中的非活动窗口。Snacks 提供搜索和通知，�
 
 ## 语言服务、补全与格式化
 
+打开文件后用 `:ProjectInfo` 查看项目根目录、Python 解释器、依赖状态、TypeScript SDK 和已连接的语言服务。切换项目时按文件路径重新定位，启动 Neovim 时由 Shell 自动加入的工具路径不会传给其他项目。
+
+- Python 使用项目的 `.venv`。ty 使用 Mason 版本，避免项目锁定的早期版本影响编辑器。运行过 `project-env trust` 的仓库优先使用项目里的 Ruff，缺失时回退到 Mason。若虚拟环境为空，在可信的 uv 项目中运行 `uv sync`，然后重启语言服务。
+- TypeScript 使用 vtsls 的工作区 SDK 识别。Bun 工作区内的子包可以共享根目录的 TypeScript。进入嵌套 Python 项目时，Python 语言服务独立选择环境。
+- 在 `~/.config/project-env/project.lua` 对应的 dotfiles 源文件中扩展语言规则。识别项目不会自动安装或启用新的语言服务器。
+
 | 文件或工具 | 当前行为 |
 | --- | --- |
 | Lua | `lua_ls` 识别 Neovim 运行时库，StyLua 格式化 |
-| JavaScript / TypeScript | 启用 vtsls、ESLint 和 Oxlint，实际附加取决于文件类型、项目配置和工具可用性 |
+| JavaScript / TypeScript | vtsls 提供类型和导航。按最近的配置文件选择 ESLint 或 Oxlint，同目录优先 Oxlint |
 | CSS / SCSS / Less、Tailwind | 启用 cssls 和 Tailwind CSS 语言服务；cssls 忽略空规则警告 |
-| Rust、GLSL | 分别启用 rust-analyzer、glsl_analyzer |
-| Shell、Fish | Conform 分别调用 shfmt 和 fish_indent |
+| Rust | rust-analyzer |
+| Markdown、MDX | Marksman，MDX 复用 Markdown 解析器 |
+| LaTeX、BibTeX | TexLab，`<leader>lp` 预览编译好的 PDF |
+| Shell、Fish | Bash 使用 bashls，Conform 分别调用 shfmt 和 fish_indent |
 | Python | Ruff 提供 lint 诊断、快速修复和格式化；ty 提供类型检查、补全、悬浮提示和定义跳转。Mason 安装两个服务器，打开 Python 文件时自动启用 |
 
-Blink 提供补全菜单、LSP 补全和内置片段支持，使用 Enter 预设。Copilot 单独显示行内建议；先通过 `:Copilot auth` 授权，再用 `Ctrl-l` 接受整条、`Alt-l` 接受一个词、`Ctrl-]` 忽略建议。
+Blink 提供 LSP、路径、片段和缓冲区补全。`Enter` 接受已选项，`Ctrl-y` 可直接选择并接受。使用 `<leader>i` 切换当前缓冲区的类型提示。
 
 | 操作 | 快捷键 |
 | --- | --- |
-| 定义、声明、类型定义、引用 | `gd`、`gD`、`gy`、`gr` |
+| 定义、声明、类型定义、引用 | `gd`、`gD`、 `gy`、`grr` |
 | 源码定义或实现 | `gI`，vtsls 优先跳转源码定义 |
 | 悬浮文档、签名帮助 | `K`、`gK`；插入模式用 `Ctrl-k` 看签名 |
 | 代码操作、重命名、下一个诊断 | `<leader>ca`、`<leader>cr`、`Ctrl-j` |
@@ -88,15 +111,9 @@ Blink 提供补全菜单、LSP 补全和内置片段支持，使用 Enter 预设
 
 保存时默认运行 Conform。JS/TS、JSON、CSS、HTML、Markdown、YAML 等文件按 oxfmt → prettierd → prettier 的顺序选择首个可用工具；oxfmt 要求项目中能找到对应配置。没有合适的外部格式化器时，配置允许回退到支持格式化的 LSP。
 
-Tree-sitter 负责解析、折叠和适用文件的缩进。配置请求安装 Lua、Python、Rust、Go、JS/TS、Markdown、YAML 等解析器，MDX 复用 Markdown 解析器。Mason 的工具包和 Tree-sitter 的解析器分别管理，安装了解析器的语言仍可能需要单独的语言服务器。
-
-### 本机验证记录（2026-12-07）
-
-在 Linux ARM64、Neovim 0.12.7 上验证了 24 个插件的加载及锁定版本。临时 Lua 项目中，lua_ls 成功附加，Tree-sitter 能解析文件，保存时 StyLua 正常格式化；Oil 能打开目录，Snacks 能搜到样例文件。Pulse 保留活动和非活动编辑窗口的透明背景，普通浮窗使用深色面板。
+Tree-sitter 预装常用解析器，其他语言首次打开时按需安装。超过 1.5 MiB 或平均每行超过 1000 字节的文件使用 `bigfile` 文件类型，关闭自动格式化、语法解析、LSP、补全、颜色和 Git 行标记，改用手动折叠。
 
 Selene 用于手动检查 Lua 代码。Unix 安装脚本通过 Homebrew 安装它；只链接了配置的 Linux ARM64 机器可运行 `brew install selene`。该平台使用 Homebrew 的原生二进制，Mason 跳过该工具。其他平台已有可执行文件时也会复用它。在 Neovim 中运行 `:echo exepath('selene')` 查看路径，编辑 Lua 文件时运行 `:!selene -- %:p:S` 检查已保存的内容。[Homebrew 安装包](https://formulae.brew.sh/formula/selene) · [Mason 平台清单](https://github.com/mason-org/mason-registry/blob/main/packages/selene/package.yaml)
-
-本机编辑器的 PATH 中仍缺少 `vscode-css-language-server` 和 `glsl_analyzer`；如需相应功能，CSS 项目可提供本地服务器，GLSL 服务器需在 PATH 中可用。
 
 ## Git 操作
 
@@ -104,9 +121,11 @@ Selene 用于手动检查 Lua 代码。Unix 安装脚本通过 Homebrew 安装�
 | --- | --- |
 | 打开 Lazygit、浏览差异块 | `;g`、`;h` |
 | 当前行归属、整个文件归属、打开归属提交中的文件 | `<leader>gb`、`<leader>gB`、`<leader>go` |
-| 暂存当前差异块、切换整个缓冲区的暂存状态 | `<leader>gh`、`<leader>gs` |
-| 切换行内差异覆盖层、跳到后一处或前一处改动 | `<leader>gd`、`]c`、`[c` |
+| 暂存当前差异块、暂存整个文件、确认后取消整个文件的暂存 | `<leader>gh`、`<leader>gs`、`<leader>gu` |
+| 预览行内差异、上一处或下一处改动、确认后丢弃当前未暂存改动 | `<leader>gd`、`[c`、`]c`、`<leader>gr` |
 | 打开 CodeDiff、当前文件历史、仓库历史 | `<leader>dv`、`<leader>dh`、`<leader>dH` |
+
+新开 CodeDiff 视图时，少于 120 列使用行内对比和底部文件列表，较宽时使用左右对比。按 `t` 切换布局。
 
 ## 修改配置时从哪里入手
 
@@ -119,5 +138,5 @@ Selene 用于手动检查 Lua 代码。Unix 安装脚本通过 Homebrew 安装�
 | [plugins/keymaps.lua](lua/wudyma/plugins/keymaps.lua) | 搜索、LSP、Git 和文件浏览快捷键 |
 | [plugins/editor.lua](lua/wudyma/plugins/editor.lua) | Blink、自动配对、Conform 和颜色预览 |
 | [plugins/lsp.lua](lua/wudyma/plugins/lsp.lua)、[after/lsp](after/lsp) | Mason 工具清单、启用的服务器，以及按服务器划分的覆盖配置 |
-| [plugins/treesitter.lua](lua/wudyma/plugins/treesitter.lua)、[plugins/util.lua](lua/wudyma/plugins/util.lua) | 解析器清单与缩进；Oil 和 Copilot 设置 |
+| [plugins/treesitter.lua](lua/wudyma/plugins/treesitter.lua)、[plugins/util.lua](lua/wudyma/plugins/util.lua) | 解析器清单与缩进；Oil 设置 |
 | [utils](lua/wudyma/utils) | 标签栏、状态栏、Lazygit 返回原窗口、路径和缓冲区操作 |
