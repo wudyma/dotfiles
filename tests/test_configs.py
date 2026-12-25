@@ -109,6 +109,7 @@ class ConfigTests(unittest.TestCase):
                 self.assertIn('${env_var.PULSE_PROJECT}$python$conda', layout['format'])
                 self.assertNotIn('right_format', layout)
                 if name.startswith('pulse-medium'):
+                    self.assertIn('$fill', layout['format'])
                     self.assertEqual(layout['directory']['truncation_symbol'], '')
                     self.assertEqual(layout['git_branch']['truncation_length'], 12)
                     self.assertEqual(layout['git_branch']['format'], base['git_branch']['format'])
@@ -258,8 +259,10 @@ class ConfigTests(unittest.TestCase):
                     set -g COLUMNS $argv[2]
                     set -g LINES $argv[3]
                     set -g CMD_DURATION 12500
-                    emit fish_postexec "$argv[4]"
-                    false
+                    if test -n "$argv[4]"
+                        emit fish_postexec "$argv[4]"
+                        false
+                    end
                     fish_prompt
                     echo LEFT_END
                     fish_right_prompt
@@ -278,6 +281,11 @@ class ConfigTests(unittest.TestCase):
                 return left, right, history
 
             host = '@' + socket.gethostname().split('.')[0]
+            # Rex can start at 80 columns before resizing to the phone's width.
+            # Padding after the directory would wrap and leave a stale prompt.
+            left, right, _ = render('', cols=80)
+            self.assertEqual(left, f'◆ {host} ~\n╰❯ ')
+            self.assertIn('py312', right)
             left, _, history = render('codex exec test')
             self.assertTrue(left.startswith('\n◆ ' + host), left)
             self.assertIn('py312  12s  ×1\n╰❯ ', left)

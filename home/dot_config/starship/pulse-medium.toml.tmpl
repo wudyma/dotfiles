@@ -5,8 +5,9 @@
 {{- $_ := set $pulse.directory.substitutions "~/repos/github.com/" "" -}}
 {{- $_ := set $pulse.git_branch "truncation_length" 12 -}}
 {{- if ne .chezmoi.os "windows" -}}
-  {{- /* Give Git and the exit code room. Fish hides this as the input grows. */ -}}
-  {{- $_ := set $pulse "format" (replace "${env_var.PULSE_PROJECT}$python$conda$cmd_duration" "" $pulse.format) -}}
+  {{- /* Drop the fill too. Rex can reflow a padded 80-column prompt before Fish
+        redraws it at the phone's width, leaving the old first line visible. */ -}}
+  {{- $_ := set $pulse "format" (replace "$fill${env_var.PULSE_PROJECT}$python$conda$cmd_duration" "" $pulse.format) -}}
   {{- $_ := set $pulse "right_format" "${env_var.PULSE_PROJECT}$python$conda$cmd_duration" -}}
 {{- end -}}
 {{ $pulse | toToml -}}
