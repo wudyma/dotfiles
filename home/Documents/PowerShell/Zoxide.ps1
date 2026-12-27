@@ -1,7 +1,11 @@
-if (Get-Command zoxide -ErrorAction SilentlyContinue) {
+if (!${function:Find-DotfilesTool}) { . "$PSScriptRoot/Startup.ps1" }
+$zoxideCommand = Find-DotfilesTool zoxide
+if ($zoxideCommand) {
     # Let Starship own prompt. Track directory changes even when fzf changes
     # location without accepting the current command line.
-    Invoke-Expression (& zoxide init powershell --hook none | Out-String)
+    $zoxideInit = Get-DotfilesInit $zoxideCommand @('init', 'powershell', '--hook', 'none')
+    if (!$zoxideInit) { return }
+    Invoke-Expression $zoxideInit
     if (!$global:DotfilesZoxideHook) {
         $global:DotfilesZoxideHook = [EventHandler[System.Management.Automation.LocationChangedEventArgs]]{
             param($sender, $change)

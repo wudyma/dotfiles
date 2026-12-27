@@ -1,16 +1,21 @@
 # Starship's PowerShell integration preserves $? and LASTEXITCODE and owns Enter.
-$PulseHome = Join-Path $env:USERPROFILE '.config'
-$PulseDefault = Join-Path $PulseHome 'starship.toml'
-$PulseNarrow = Join-Path $PulseHome 'starship/pulse-narrow.toml'
-$PulseMedium = Join-Path $PulseHome 'starship/pulse-medium.toml'
-$PulseMediumSession = Join-Path $PulseHome 'starship/pulse-medium-session.toml'
-$PulseSession = Join-Path $PulseHome 'starship/pulse-session.toml'
+if (!${function:Find-DotfilesTool}) { . "$PSScriptRoot/Startup.ps1" }
+$pulseCommand = Find-DotfilesTool starship
+if (!$pulseCommand) { return }
+$PulseHome = [IO.Path]::Combine($env:USERPROFILE, '.config')
+$PulseDefault = [IO.Path]::Combine($PulseHome, 'starship.toml')
+$PulseNarrow = [IO.Path]::Combine($PulseHome, 'starship', 'pulse-narrow.toml')
+$PulseMedium = [IO.Path]::Combine($PulseHome, 'starship', 'pulse-medium.toml')
+$PulseMediumSession = [IO.Path]::Combine($PulseHome, 'starship', 'pulse-medium-session.toml')
+$PulseSession = [IO.Path]::Combine($PulseHome, 'starship', 'pulse-session.toml')
 if (!$env:STARSHIP_CONFIG -or $env:STARSHIP_CONFIG -in @($PulseDefault, $PulseNarrow, $PulseMedium, $PulseMediumSession, $PulseSession)) {
     $env:STARSHIP_CONFIG = $PulseDefault
 }
 if (!(Get-Command Set-PSReadLineOption -ErrorAction SilentlyContinue)) { return }
-Invoke-Expression (& starship init powershell | Out-String)
-if ($env:STARSHIP_CONFIG -ne $PulseDefault -or !(Test-Path -LiteralPath $PulseDefault)) { return }
+$pulseInit = Get-DotfilesInit $pulseCommand @('init', 'powershell', '--print-full-init')
+if (!$pulseInit) { return }
+Invoke-Expression $pulseInit
+if ($env:STARSHIP_CONFIG -ne $PulseDefault -or ![IO.File]::Exists($PulseDefault)) { return }
 
 # Rex can connect to a Windows host without any SSH environment variables.
 $env:PULSE_HOST = if ($env:TERM_PROGRAM -eq 'rex' -or $env:REX_BLOCK -or
@@ -21,11 +26,11 @@ function Update-PulseLayout([string]$CommandLine, [int]$Columns, [int]$Rows) {
         $CommandLine -notmatch '^\s*(codex(\.exe)?\s+(exec|e|review)|(c|claude|claude-yolo)(\.exe)?\s+(-p|--print)|nvim(\.exe)?\s+--headless)(\s|$)'
     $env:PULSE_GAP = if ($CommandLine -and !$interactive -and $Rows -ge 20) { "`n" } else { $null }
     $medium = if ($interactive) { $PulseMediumSession } else { $PulseMedium }
-    $env:STARSHIP_CONFIG = if ($Columns -gt 0 -and $Columns -lt 72 -and (Test-Path -LiteralPath $PulseNarrow)) {
+    $env:STARSHIP_CONFIG = if ($Columns -gt 0 -and $Columns -lt 72 -and [IO.File]::Exists($PulseNarrow)) {
         $PulseNarrow
-    } elseif ($Columns -ge 72 -and $Columns -lt 100 -and (Test-Path -LiteralPath $medium)) {
+    } elseif ($Columns -ge 72 -and $Columns -lt 100 -and [IO.File]::Exists($medium)) {
         $medium
-    } elseif ($interactive -and (Test-Path -LiteralPath $PulseSession)) {
+    } elseif ($interactive -and [IO.File]::Exists($PulseSession)) {
         $PulseSession
     } else {
         $PulseDefault

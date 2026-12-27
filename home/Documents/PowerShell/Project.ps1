@@ -1,9 +1,12 @@
 function project-env([ValidateSet('trust', 'untrust')][string]$Action) {
     $previousExitCode = $global:LASTEXITCODE
     try {
-        $scriptFile = Join-Path $HOME '.config/project-env/shell.lua'
         $directory = if ($PWD.Provider.Name -eq 'FileSystem') { $PWD.ProviderPath } else { $HOME }
-        $lines = & nvim -l $scriptFile $directory $Action
+        # project.lua stops before scanning HOME. Still run detach for nested
+        # shells and when leaving a project, and always honor explicit actions.
+        if (!$Action -and $directory -ceq $HOME -and !$env:DOT_PROJECT_PATH -and
+            !$env:DOT_PROJECT_VENV -and !$env:PULSE_PROJECT) { return }
+        $lines = & nvim -l "$HOME/.config/project-env/shell.lua" $directory $Action
         if ($LASTEXITCODE -ne 0) { return }
         foreach ($line in $lines) {
             $key, $value = $line -split '=', 2

@@ -91,10 +91,34 @@ try {
     }
 
     $profileDir = Join-Path $PSScriptRoot '../home/Documents/PowerShell'
+    if ($IsWindows) {
+        & {
+            . "$profileDir/Startup.ps1"
+            $savedPath = $env:Path
+            $first = "$testRoot\first"
+            $second = "$testRoot\second"
+            [void][IO.Directory]::CreateDirectory($first)
+            [void][IO.Directory]::CreateDirectory($second)
+            try {
+                $env:Path = "$first;$second"
+                [IO.File]::WriteAllText("$second\fd.cmd", '')
+                Assert ((Get-DotfilesTools $testRoot).fd -eq "$second\fd.cmd") 'missing shim'
+                $cache = "$testRoot\dotfiles\powershell\tools.txt"
+                Assert ([IO.File]::Exists($cache)) 'missing tools cache'
+                [IO.File]::WriteAllText("$first\fd.exe", '')
+                [IO.Directory]::SetLastWriteTimeUtc($first, [datetime]::UtcNow.AddMinutes(-1))
+                Assert ((Get-DotfilesTools $testRoot).fd -eq "$first\fd.exe") 'missed new install'
+                $env:Path = "$second;$first"
+                Assert ((Get-DotfilesTools $testRoot).fd -eq "$second\fd.cmd") 'ignored PATH order'
+                [IO.File]::Delete("$second\fd.cmd")
+                Assert ((Get-DotfilesTools $testRoot).fd -eq "$first\fd.exe") 'used removed shim'
+            } finally { $env:Path = $savedPath }
+        }
+    }
     $previousPath = $env:Path
     try {
         $env:Path = 'D:\Session;C:\Old'
-        $extra = @('C:\old\;C:\System', 'C:\WinGet\Links;D:\Session')
+        $extra = @('C:\old\;C:\System', 'C:\WinGet\Links;D:/Session/')
         & (Join-Path $profileDir 'Path.ps1') -AdditionalPaths $extra
         & (Join-Path $profileDir 'Path.ps1') -AdditionalPaths $extra
         Assert ($env:Path -ceq 'D:\Session;C:\Old;C:\System;C:\WinGet\Links') 'lost PATH precedence or duplicated entries'
@@ -170,7 +194,8 @@ try {
             if ($choose) { $rows[1] } else { $global:LASTEXITCODE = 130 }
         }
         function fd {}
-        function Get-Module { $null }
+        function Get-Module { throw 'PSFzf discovery should wait until first use' }
+        function Import-Module { throw 'PSFzf should load on first use' }
         function Set-PSReadLineOption {}
         $script:Chords = @()
         function Set-PSReadLineKeyHandler($Chord) { $script:Chords += $Chord }
@@ -192,7 +217,7 @@ try {
         Assert (($script:CmArguments -join '|') -eq 'diff|some file') 'cm arguments changed'
         cmg '--debug'
         Assert (($script:LazyArguments -join '|') -eq '-p|repo with spaces|--debug') 'cmg path changed'
-        foreach ($key in 'Ctrl+f','Ctrl+]','Ctrl+d','Alt+c','RightArrow') {
+        foreach ($key in 'Ctrl+f','Ctrl+]','Ctrl+d','Alt+c','RightArrow','Ctrl+t','Ctrl+r') {
             Assert ($key -in $script:Chords) "missing binding $key"
         }
         $previousLocation = Get-Location
@@ -239,6 +264,41 @@ try {
         $env:STARSHIP_CONFIG = 'custom.toml'
         . (Join-Path $profileDir 'Pulse.ps1')
         Assert ($env:STARSHIP_CONFIG -eq 'custom.toml') 'custom theme overridden'
+    }
+    & {
+        function fzf {}
+        function Get-Module {}
+        function Import-Module { throw 'module unavailable' }
+        $bindings = @{}
+        function Set-PSReadLineKeyHandler($Chord, $Function) { $bindings["$Chord"] = $Function }
+        . "$profileDir/Fzf.ps1"
+        Assert (!(Initialize-DotfilesFzf)) 'accepted missing module'
+        Assert ($bindings['Ctrl+t'] -eq 'SwapCharacters') 'lost Ctrl+t fallback'
+        Assert ($bindings['Ctrl+r'] -eq 'ReverseSearchHistory') 'lost Ctrl+r fallback'
+    }
+    & {
+        $env:USERPROFILE = $originalUserProfile
+        $script:ProjectCalls = 0
+        function nvim { $script:ProjectCalls++; $global:LASTEXITCODE = 0 }
+        $before = $ExecutionContext.InvokeCommand.LocationChangedAction
+        $originalLocation = $PWD
+        $savedEnv = @($env:DOT_PROJECT_PATH, $env:DOT_PROJECT_VENV, $env:PULSE_PROJECT)
+        try {
+            Set-Location -LiteralPath $HOME
+            $env:DOT_PROJECT_PATH = $env:DOT_PROJECT_VENV = $env:PULSE_PROJECT = $null
+            . (Join-Path $profileDir 'Project.ps1')
+            Assert ($script:ProjectCalls -eq 0) 'started Neovim in clean HOME'
+            project-env trust
+            $env:PULSE_PROJECT = 'py'
+            project-env
+            Assert ($script:ProjectCalls -eq 2) 'skipped explicit action or inherited environment'
+        } finally {
+            $ExecutionContext.InvokeCommand.LocationChangedAction = $before
+            Remove-Variable DotfilesProjectHook -Scope Global -ErrorAction Ignore
+            Set-Location -LiteralPath $originalLocation
+            $env:DOT_PROJECT_PATH, $env:DOT_PROJECT_VENV, $env:PULSE_PROJECT = $savedEnv
+            $env:USERPROFILE = Join-Path $testRoot 'fresh profile'
+        }
     }
     # The profile skips -File and non-interactive AI commands. Exercise the
     # interactive startup path twice with an existing location listener.

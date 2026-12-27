@@ -8,6 +8,6 @@ if (!$AdditionalPaths) {
 }
 $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 $entries = foreach ($entry in (@($env:Path) + $AdditionalPaths) -split ';') {
-    if ($entry -and $seen.Add($entry.TrimEnd('\', '/'))) { $entry }
+    if ($entry -and $seen.Add($entry.Replace('/', '\').TrimEnd('\'))) { $entry }
 }
 $env:Path = $entries -join ';'

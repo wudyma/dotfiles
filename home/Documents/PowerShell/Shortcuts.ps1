@@ -23,12 +23,14 @@ function cmg {
     if ($LASTEXITCODE -eq 0 -and $repo) { lazygit -p $repo @args }
 }
 
-if (Get-Command nvim -ErrorAction SilentlyContinue) {
+. "$PSScriptRoot/Startup.ps1"
+$dotfilesNvim = Find-DotfilesTool nvim
+if ($dotfilesNvim) {
     if (!$env:EDITOR) { $env:EDITOR = 'nvim' }
     if (!$env:VISUAL) { $env:VISUAL = $env:EDITOR }
     Set-Alias vim nvim
 }
-if (Get-Command eza -ErrorAction SilentlyContinue) {
+if (Find-DotfilesTool eza) {
     function eza_ls  { eza --color=auto --icons=auto @args }
     function eza_la  { eza --color=auto --icons=auto -a @args }
     function eza_ll  { eza --color=auto --icons=auto -lg @args }
@@ -38,12 +40,12 @@ if (Get-Command eza -ErrorAction SilentlyContinue) {
     Set-Alias ll eza_ll
     Set-Alias lla eza_lla
 }
-if (Get-Command bat -ErrorAction SilentlyContinue) { Set-Alias cat bat }
-if (Get-Command claude -ErrorAction SilentlyContinue) { Set-Alias c claude }
+if (Find-DotfilesTool bat) { Set-Alias cat bat }
+if (Find-DotfilesTool claude) { Set-Alias c claude }
 if ($env:ProgramFiles) {
     foreach ($tool in 'tig', 'less') {
-        $toolPath = Join-Path $env:ProgramFiles "Git/usr/bin/$tool.exe"
-        if (Test-Path -LiteralPath $toolPath) { Set-Alias $tool $toolPath }
+        $toolPath = "$env:ProgramFiles\Git\usr\bin\$tool.exe"
+        if ([IO.File]::Exists($toolPath)) { Set-Alias $tool $toolPath }
     }
     Set-Alias grep findstr
 }

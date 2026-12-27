@@ -10,5 +10,5 @@ Set-PSReadLineKeyHandler -Chord Ctrl+d -Function DeleteChar
 Set-PSReadLineKeyHandler -Chord Ctrl+l -Function ClearScreen
 Set-PSReadLineKeyHandler -Chord RightArrow -Function ForwardChar
 
-$fzfFile = Join-Path $PSScriptRoot 'Fzf.ps1'
-if (Test-Path -LiteralPath $fzfFile -PathType Leaf) { . $fzfFile }
+$fzfFile = "$PSScriptRoot/Fzf.ps1"
+if ([IO.File]::Exists($fzfFile)) { . $fzfFile }
