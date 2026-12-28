@@ -105,6 +105,18 @@ class ShellTests(unittest.TestCase):
         self.assertEqual(result.stdout, 'screen-256color nvim')
         self.assertFalse(self.marker.exists())
 
+    def test_macos_fish_exports_the_deployed_eza_theme_directory(self):
+        self.env.pop('EZA_CONFIG_DIR', None)
+        self.env['MACOS_FISH'] = str(REPO / 'home/dot_config/fish/config-macos.fish')
+        probe = 'source "$MACOS_FISH"; printenv EZA_CONFIG_DIR; or true'
+        self.assertEqual(self.run_shell('fish', probe).stdout, '')
+        theme = self.root / '.config/eza/theme.yml'
+        theme.parent.mkdir()
+        theme.touch()
+        self.assertEqual(self.run_shell('fish', probe).stdout.strip(), str(theme.parent))
+        self.env['EZA_CONFIG_DIR'] = '/custom/eza'
+        self.assertEqual(self.run_shell('fish', probe).stdout.strip(), '/custom/eza')
+
     def test_zsh_noninteractive_only_sets_environment(self):
         result = self.run_shell('zsh', 'source "$ZDOTDIR/.zshrc"; printf "%s %s" "$TERM" "$EDITOR"')
         self.assertEqual(result.stdout, 'screen-256color nvim')

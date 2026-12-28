@@ -10,3 +10,8 @@ else if test -f /usr/local/bin/brew
 else if status is-interactive
     echo "⚠  Homebrew not found. Run install/install.sh first." >&2
 end
+
+# macOS eza defaults to ~/Library/Application Support/eza.
+if not set -q EZA_CONFIG_DIR; and test -f "$HOME/.config/eza/theme.yml"
+    set -gx EZA_CONFIG_DIR "$HOME/.config/eza"
+end
