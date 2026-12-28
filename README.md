@@ -507,12 +507,35 @@ The fzf defaults respect local `FZF_DEFAULT_OPTS`, `FZF_DEFAULT_OPTS_FILE` and
 | Rex | Choose Merino Dark in Themes and Maple Mono NF CN in Typography. Leave “Force theme palette for text” off where available. |
 | Windows Terminal | Reopen after applying. The Windows Terminal fallback retains its old schemes. |
 | Codex | Run `/theme` and choose Pulse for fenced code and diffs. |
-| Claude Code | Run `/theme` and choose Pulse for the interface and diffs. |
+| Claude Code | macOS and Linux select Pulse in `settings.json`. On Windows, choose Pulse in `/theme` or use the settings below. |
 
-Rex client preferences, AI theme selections and login data stay local.
+Rex client preferences, the Codex theme selection and login data stay local.
 The `codex` group only ships a theme. If you use a custom AI config
 directory, copy the theme to its `themes` subdirectory. Before opting out,
 select a built-in theme in the client.
+
+Claude Code's [status line](home/private_dot_claude/statusline.jq.tmpl) uses
+the Pulse palette and the same field order as the local Codex footer. It
+shows the model, effort, directory, percentage of context used and session
+title when available. Rex and SSH sessions include the host from 72 columns.
+Below 72 columns it prioritizes the model, folder and context. Context turns
+amber at 70% and red at 90%. `NO_COLOR=1` disables status line colors.
+Claude shows permission prompts and mode indicators in its own interface.
+
+Windows receives the same theme and jq renderer. To enable both, merge these
+keys into your local `~/.claude/settings.json` and keep your existing provider
+and sign-in settings. See the [theme reference](https://code.claude.com/docs/en/terminal-config#create-a-custom-theme)
+and [status line reference](https://code.claude.com/docs/en/statusline).
+
+```json
+{
+  "theme": "custom:pulse",
+  "statusLine": {
+    "type": "command",
+    "command": "jq -r -f \"$HOME/.claude/statusline.jq\""
+  }
+}
+```
 
 bat, delta, Yazi and Codex use the same [TextMate theme](home/.chezmoitemplates/Pulse.tmTheme).
 A full apply rebuilds the bat cache when the theme changes. After a cache

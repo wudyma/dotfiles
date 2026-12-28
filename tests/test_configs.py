@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+import unicodedata
 import unittest
 
 REPO = Path(__file__).resolve().parents[1]
@@ -85,6 +86,11 @@ class ConfigTests(unittest.TestCase):
             yazi = tomllib.loads((roaming / 'yazi/config/theme.toml').read_text())
             self.assertEqual(yazi['mgr']['syntect_theme'], '~/AppData/Roaming/yazi/config/Pulse.tmTheme')
             claude = json.loads((home / '.claude/themes/pulse.json').read_text())['overrides']
+            self.assertTrue((home / '.claude/statusline.jq').is_file())
+            self.assertEqual(claude['claude'], plistlib.loads(syntax)['settings'][0]['settings']['caret'])
+            self.assertEqual(claude['rate_limit_fill'], palette['signal'])
+            self.assertEqual(claude['briefLabelYou'], palette['path'])
+            self.assertTrue(set(claude.values()) <= set(palette.values()))
             self.assertEqual(claude['diffAddedWord'], palette['plus_word'])
             self.assertEqual(claude['diffRemovedWord'], palette['minus_word'])
             self.assertEqual(claude['diffAdded'], '#11251F')
@@ -131,6 +137,56 @@ class ConfigTests(unittest.TestCase):
             self.assertIn('Documents/PowerShell/Integrations.ps1', recorded)
             self.assertNotIn('Documents/PowerShell/Project.ps1', recorded)
             self.assertNotIn('.config/starship.toml', recorded)
+
+    @unittest.skipUnless(os.name == 'posix' and shutil.which('chezmoi') and shutil.which('jq'),
+                         'requires a Unix shell, chezmoi and jq')
+    def test_claude_pulse_statusline(self):
+        with tempfile.TemporaryDirectory(prefix='pulse claude ') as temporary:
+            home = Path(temporary)
+            env = dict(HOME=temporary, PATH=os.environ['PATH'], USER='alice', HOSTNAME='atlas.local',
+                       XDG_CONFIG_HOME=str(home / '.config'), DOTFILES_SKIP_PDFJS='1')
+            cm = ['chezmoi', '--source', str(REPO), '--no-tty', '--override-data',
+                  '{"disabledTools":["starship","codex"]}']
+            subprocess.run([*cm, 'apply', '--include=dirs,files', str(home / '.claude')],
+                           cwd=home, env=env, check=True)
+            settings = json.loads((home / '.claude/settings.json').read_text())
+            self.assertEqual(settings['theme'], 'custom:pulse')
+            command = settings['statusLine']['command']
+            self.assertEqual(command, 'jq -r -f "$HOME/.claude/statusline.jq"')
+            theme = json.loads((home / '.claude/themes/pulse.json').read_text())['overrides']
+            sample = {'model': {'display_name': 'Claude Opus 4.8 (1M context)'}, 'effort': {'level': 'high'},
+                      'workspace': {'current_dir': str(home / 'repos/github.com/owner/dotfiles')},
+                      'context_window': {'used_percentage': 37.2}, 'session_name': '统一配色'}
+
+            def render(data, columns=120, **extra):
+                return subprocess.check_output(['sh', '-c', command], cwd=home, input=json.dumps(data),
+                                               env={**env, 'COLUMNS': str(columns), **extra},
+                                               text=True, timeout=5).rstrip('\n')
+
+            def ansi(key):
+                return '\033[38;2;' + ';'.join(map(str, bytes.fromhex(theme[key][1:]))) + 'm'
+
+            self.assertEqual(render({}, NO_COLOR='1'), 'Claude · ~')
+            self.assertEqual(render(sample, NO_COLOR='1', TERM_PROGRAM='rex'),
+                             'Opus 4.8 high · alice@atlas …/owner/dotfiles · 37% ctx · 统一配色')
+            self.assertEqual(render(sample, 80, NO_COLOR='1', SSH_TTY='/dev/pts/1'),
+                             'Opus 4.8 high · @atlas dotfiles · 37% ctx')
+            self.assertEqual(render(sample, 40, NO_COLOR='1'), 'Opus 4.8 · dotfiles · 37%')
+            line = render(sample)
+            self.assertIn(ansi('claude') + 'Opus 4.8', line)
+            self.assertIn(ansi('planMode') + ' high', line)
+            self.assertNotIn('atlas', line)
+            for pct, key in [(0, 'remember'), (70, 'warning'), (90, 'error')]:
+                sample['context_window']['used_percentage'] = pct
+                self.assertIn(ansi(key) + f'{pct}% ctx', render(sample))
+            sample['context_window']['used_percentage'] = None
+            self.assertNotIn('%', render(sample))
+            sample['workspace']['current_dir'] = '/tmp/' + '教学项目' * 15
+            sample['session_name'] = '中文\n标题\033[2J' * 10
+            for cols in (34, 52, 72, 100, 132):
+                line = render(sample, cols, NO_COLOR='1', REX_BLOCK='1')
+                self.assertNotRegex(line, r'[\x00-\x1f]')
+                self.assertLessEqual(sum(2 if unicodedata.east_asian_width(c) in 'WF' else 1 for c in line), cols - 4)
 
     @unittest.skipUnless(shutil.which('chezmoi'), 'chezmoi is not installed')
     def test_pulse_without_starship_or_bat(self):

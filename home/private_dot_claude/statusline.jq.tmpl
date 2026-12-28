@@ -1,0 +1,59 @@
+{{- $p := (include "dot_config/starship.toml" | fromToml).palettes.pulse -}}
+# Claude sends one JSON object per refresh. Keep filesystem and Git queries out
+# of the rendering path, including when Claude is running over SSH.
+def clean: (. // "") | gsub("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]"; " ") | gsub("^\\s+|\\s+$"; "");
+def paint($rgb):
+  if . == "" or ($ENV.NO_COLOR // "") != "" then .
+  else "\u001b[38;2;\($rgb)m\(.)\u001b[0m" end;
+# Reserve two cells for CJK and emoji. Count before adding ANSI sequences.
+def cells: gsub("[^\u0000-\u02ff…]"; "xx") | length;
+def fit($n):
+  if $n < 1 then ""
+  elif cells <= $n then .
+  else (reduce (explode[] | [.] | implode) as $c
+          ({s:"", w:0}; .w += ($c | cells) | if .w < $n then .s += $c else . end)
+        | .s + "…")
+  end;
+def folder($cwd; $wide):
+  ($ENV.USERPROFILE // $ENV.HOME // "" | gsub("\\\\"; "/")) as $home |
+  $cwd | gsub("\\\\"; "/") |
+  if . == $home then "~"
+  elif . == "/" then "/"
+  elif $wide and $home != "" and startswith($home + "/") then
+    "~/" + ltrimstr($home + "/") | sub("^~/repos/github.com/"; "…/")
+  else rtrimstr("/") | split("/") | last end;
+
+(($ENV.COLUMNS | tonumber?) // 100 | floor | . - 4 | [., 1] | max) as $width |
+($width >= 96) as $wide |
+($width >= 68) as $medium |
+(.model.display_name // .model.id // "Claude" | clean | sub("^Claude +"; "")
+  | sub(" \\([0-9]+[kKmM] context\\)$"; "")) as $model |
+(.effort.level | clean) as $effort |
+(.workspace.current_dir // .cwd // $ENV.PWD // "~" | clean) as $cwd |
+(.session_name | clean) as $title |
+(.context_window.used_percentage | if type == "number" then round else null end) as $pct |
+(" · " | paint("{{ template "rgb" $p.line }}")) as $sep |
+([$ENV.SSH_CONNECTION, $ENV.SSH_TTY, $ENV.SSH_CLIENT, $ENV.REX_BLOCK] |
+  any(. != null and . != "") or $ENV.TERM_PROGRAM == "rex") as $remote |
+($ENV.USER // $ENV.USERNAME | clean) as $user |
+($ENV.HOSTNAME // $ENV.COMPUTERNAME // {{ .chezmoi.hostname | toJson }} | clean | split(".")[0] // "" | fit(16)) as $host |
+(if $pct == null then "" elif $medium then "\($pct)% ctx" else "\($pct)%" end) as $context |
+(if $width >= 48 and $effort != "" then " " + $effort else "" end) as $level |
+($model | fit(if $medium then 24 else [($width / 3 | floor), 15] | min end)) as $name |
+($width - ($name | cells) - ($level | cells) - (if $context == "" then 0 else 3 + ($context | cells) end)) as $room |
+(if $medium and $remote and $host != "" and $room >= 16 + ($host | cells) then
+   (if $wide and ($user + $host | cells) <= 21 then $user else "" end) + "@"
+ else "" end) as $prefix |
+(if $prefix != "" then $host + " " else "" end) as $hostname |
+([$room - ($prefix + $hostname | cells) - 3, 36] | min) as $space |
+(folder($cwd; $wide) | if cells > $space then folder($cwd; false) else . end | fit($space)) as $dir |
+($room - ($prefix + $hostname + $dir | cells) - 6) as $free |
+[
+  (($name | paint("{{ template "rgb" $p.signal }}")) + ($level | paint("{{ template "rgb" $p.branch }}"))),
+  (($prefix | paint("{{ template "rgb" $p.muted }}")) + ($hostname | paint("{{ template "rgb" $p.warm }}"))
+   + ($dir | paint("{{ template "rgb" $p.path }}"))),
+  ($context | paint(if $pct >= 90 then "{{ template "rgb" $p.alert }}"
+                    elif $pct >= 70 then "{{ template "rgb" $p.warm }}"
+                    else "{{ template "rgb" $p.muted }}" end)),
+  (if $wide and $free >= 8 then $title | fit($free) | paint("{{ template "rgb" $p.comment }}") else "" end)
+] | map(select(. != "")) | join($sep)

@@ -10,5 +10,10 @@
     "CLAUDE_CODE_SUBAGENT_MODEL": "deepseek-flash",
     "CLAUDE_CODE_EFFORT_LEVEL": "max",
     "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "786432"
+  },
+  "theme": "custom:pulse",
+  "statusLine": {
+    "type": "command",
+    "command": "jq -r -f \"$HOME/.claude/statusline.jq\""
   }
 }

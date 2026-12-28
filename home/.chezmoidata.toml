@@ -36,6 +36,7 @@ windows-terminal = "wt"
 remote-preview = "preview"
 
 [toolDependencies]
+claude = ["jq"]
 delta = ["git"]
 ghq = ["git"]
 lazygit = ["git"]
