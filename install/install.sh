@@ -290,9 +290,42 @@ install_recommended_tools() {
     done
 }
 
+initialize_chezmoi_config() {
+    local config source quoted
+    if $DRY_RUN; then
+        info "[dry-run] check chezmoi source directory and initialize missing config"
+        return
+    fi
+    config=$(chezmoi execute-template '{{ .chezmoi.configFile }}')
+    if [ -e "$config" ] || [ -L "$config" ]; then
+        source=$(chezmoi execute-template '{{ .chezmoi.config.sourceDir }}')
+        if ! [ "$source" -ef "$DOTFILES_DIR" ]; then
+            warn "Keeping $config. For cm and cmg, set sourceDir to $DOTFILES_DIR."
+        fi
+        return 0
+    fi
+    # A JSON string is also a quoted TOML string, including paths with spaces.
+    quoted=$(chezmoi --source "$DOTFILES_DIR" execute-template '{{ .chezmoi.config.sourceDir | toJson }}')
+    mkdir -p "$(dirname "$config")"
+    (
+        umask 077
+        set -C
+        {
+            printf 'sourceDir = %s\n\n[edit]\ncommand = "nvim"\n' "$quoted"
+            if command -v delta >/dev/null 2>&1; then
+                printf '\n[diff]\npager = "delta"\npagerArgs = ["--line-numbers"]\n'
+            fi
+        } > "$config"
+    )
+}
+
 apply_dotfiles() {
     header "Applying dotfiles with chezmoi"
-    maybe chezmoi --source "$DOTFILES_DIR" --less-interactive apply
+    initialize_chezmoi_config
+    # Ask before replacing pre-existing files. Generated after-scripts have no
+    # destination file, so --less-interactive treats each new plan as a conflict.
+    maybe chezmoi --source "$DOTFILES_DIR" --less-interactive apply --exclude=scripts
+    maybe chezmoi --source "$DOTFILES_DIR" apply --include=scripts
     if [ -f "$HOME/.config/ghq/gitconfig" ]; then
         maybe mkdir -p "$HOME/repos"
     fi

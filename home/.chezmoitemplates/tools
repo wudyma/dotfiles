@@ -44,7 +44,11 @@
         {{- if $ignored }}{{ continue }}{{ end -}}
       {{- end -}}
       {{- $matches = true -}}
-      {{- if or (ne $mode "check") (eq $state "disabled") }}{{ break }}{{ end -}}
+      {{- if ne $mode "check" }}{{ break }}{{ end -}}
+      {{- if eq $state "disabled" -}}
+        {{- if lstat $absolute }}{{ $issues = append $issues (printf "remaining %s" $path) }}{{ end -}}
+        {{- continue -}}
+      {{- end -}}
       {{- if and (not (stat $absolute)) (or (ne $tool "delta") $found) -}}
         {{- $issues = append $issues (printf "missing %s" $path) -}}
         {{- break -}}
@@ -59,12 +63,15 @@
   {{- end -}}
   {{- $detail := get $.toolIntegrations $tool | default "-" -}}
   {{- if eq $mode "check" -}}
-    {{- $detail = "-" -}}
+    {{- $detail = join ", " $issues | default "-" -}}
     {{- if eq $state "enabled" -}}
       {{- if not $found }}{{ $issues = append $issues (printf "%s not on PATH" $cmd) }}{{ end -}}
       {{- $deps := get $.toolDependencies $tool | default list -}}
       {{- if and (eq $tool "remote-preview") (eq $os "linux") }}{{ $deps = list "uv" "pls" }}{{ end -}}
-      {{- if and (eq $tool "fzf") (ne $os "windows") (not (has "fish" $disabled)) }}{{ $deps = list "fd" "bat" }}{{ end -}}
+      {{- if and (eq $tool "fzf") (ne $os "windows") (not (has "fish" $disabled)) -}}
+        {{- $deps = list "fd" -}}
+        {{- if not (has "bat" $disabled) }}{{ $deps = append $deps "bat" }}{{ end -}}
+      {{- end -}}
       {{- range $deps -}}
         {{- if and (eq . "fd") (lookPath "fdfind") }}{{ continue }}{{ end -}}
         {{- if eq . "tree-sitter" -}}

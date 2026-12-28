@@ -1,0 +1,16 @@
+{{- if ne .chezmoi.os "windows" -}}
+{{- with includeTemplate ".chezmoitemplates/record-deployment" . -}}
+#!/bin/sh
+set -eu
+umask 077
+cd {{ $.chezmoi.destDir | shellQuote }}
+mkdir -p .local/state/chezmoi
+cd .local/state/chezmoi
+tmp=$(mktemp .dotfiles-XXXXXXXX)
+trap 'rm -f "$tmp"' EXIT
+cat > "$tmp" <<'HASHES'
+{{ trim . }}
+HASHES
+mv "$tmp" dotfiles-sha256.json
+{{ end -}}
+{{- end -}}

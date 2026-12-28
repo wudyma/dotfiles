@@ -17,6 +17,8 @@ fi
 
 if [[ $OSTYPE == linux* ]]; then
     source "$ZDOTDIR/linux.zsh"
+elif [[ $OSTYPE == darwin* && -z ${EZA_CONFIG_DIR+x} && -f "$HOME/.config/eza/theme.yml" ]]; then
+    export EZA_CONFIG_DIR="$HOME/.config/eza"
 fi
 export EDITOR="nvim"
 if [[ -f "$ZDOTDIR/local.zsh" ]]; then
@@ -74,7 +76,7 @@ function cmg() {
 }
 
 source "$ZDOTDIR/integrations.zsh"
-if (( $+commands[nvim] )) && [[ -f "$HOME/.config/project-env/shell.lua" ]]; then
+if [[ -f "$ZDOTDIR/project.zsh" && -f "$HOME/.config/project-env/shell.lua" ]]; then
     source "$ZDOTDIR/project.zsh"
 fi
 

@@ -3,6 +3,7 @@ set -l plugin (status dirname)/vendor/fzf
 if not contains -- "$plugin/functions" $fish_function_path
     set -p fish_function_path "$plugin/functions"
 end
+status is-interactive; or return
 if not contains -- "$plugin/completions" $fish_complete_path
     set -p fish_complete_path "$plugin/completions"
 end

@@ -3,6 +3,7 @@
   {{- $roots = concat $roots (get $.toolPaths $tool | default list) -}}
 {{- end -}}
 {{- $plan := dict -}}
+{{- $deployed := includeTemplate ".chezmoitemplates/deployed" . | default "{}" | mustFromJson -}}
 {{- /* Older checkouts deployed these four files directly under HOME. Match only
        the published contents (304dd69 and 65d8e48), even if Zsh stays enabled. */ -}}
 {{- if ne .chezmoi.os "windows" -}}
@@ -76,11 +77,20 @@
     {{- if and (eq .type "file") (eq $entry.type "file") -}}
       {{- $contents := include $file -}}
       {{- /* A machine disabling Zsh during the upgrade can still have the 304dd69 hook. */ -}}
-      {{- $oldHook := and (eq $path ".config/zsh/fzf.zsh")
+      {{- $oldHook := and (not (hasKey $deployed $path)) (eq $path ".config/zsh/fzf.zsh")
             (eq (sha256sum $contents) "6dba35293e6393fe3ad4a709b35afb0bd62c2c147707b89720eb0071e2c02237") -}}
       {{- $matches := eq $contents (get $entry "contents") -}}
       {{- if hasKey $entry "retired" -}}
         {{- $matches = eq (sha256sum $contents) $entry.retired -}}
+      {{- else if hasKey $deployed $path -}}
+        {{- /* A local edit can happen to match another valid rendering. */ -}}
+        {{- $matches = eq (sha256sum $contents) (get $deployed $path) -}}
+      {{- else if and (not $matches) (has $path (list ".gitconfig.delta" ".config/yazi/keymap.toml" ".config/yazi/yazi.toml"
+                      ".config/lazygit/config.yml" "Library/Application Support/lazygit/config.yml" "AppData/Local/lazygit/config.yml"
+                      "Documents/PowerShell/Colors.ps1" "Documents/PowerShell/Integrations.ps1")) -}}
+        {{- /* Upgrade from an installation predating deployment records. */ -}}
+        {{- $source := printf "%s.tmpl" (regexReplaceAll "^\\." $path "dot_") -}}
+        {{- $matches = eq $contents (includeTemplate $source $) -}}
       {{- else if and (not $matches) (eq $path ".config/fish/colors.fish") -}}
         {{- $matches = eq $contents (includeTemplate "dot_config/fish/colors.fish.tmpl" (dict "disabledTools" (list "fzf"))) -}}
       {{- else if and (not $matches) (has $path (list ".config/fish/integrations.fish" ".config/zsh/integrations.zsh")) -}}

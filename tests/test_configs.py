@@ -45,7 +45,7 @@ class ConfigTests(unittest.TestCase):
                                       capture_output=True, text=True, timeout=20, check=True).stdout
 
             chezmoi('apply', '--include=dirs,files')
-            for name in ('Pulse', 'Colors', 'Path', 'KeyBindings', 'Shortcuts', 'Microsoft.PowerShell_profile'):
+            for name in ('Pulse', 'Colors', 'Path', 'KeyBindings', 'Shortcuts', 'Integrations', 'Microsoft.PowerShell_profile'):
                 self.assertTrue((home / 'Documents/PowerShell' / (name + '.ps1')).is_file())
             if shutil.which('bat'):
                 scripts = chezmoi('diff', '--include=scripts', '--no-pager')
@@ -116,6 +116,21 @@ class ConfigTests(unittest.TestCase):
             managed = chezmoi('managed', disabled=['powershell', 'starship', 'windows-terminal', 'codex'])
             for name in ('Pulse.ps1', 'pulse-medium', 'pulse-session.toml', 'WindowsTerminal_', '.codex'):
                 self.assertNotIn(name, managed)
+
+            integrations = home / 'Documents/PowerShell/Integrations.ps1'
+            self.assertIn('$dotfilesDisabled = @(\n)', integrations.read_text())
+            off = ['eza', 'git', 'starship', 'nvim', 'claude', 'bat', 'fzf', 'zoxide', 'project-env']
+            chezmoi('apply', '--include=dirs,files', disabled=off)
+            self.assertCountEqual(re.findall(r"^    '([^']+)'$", integrations.read_text(), re.M), off)
+            # Reconstruct the JSON written by cmd. A bare "echo" would append
+            # "ECHO is off." and break the next read of the manifest.
+            scripts = chezmoi('diff', '--include=scripts', '--no-pager', disabled=off)
+            lines = [line[6:] for line in scripts.splitlines() if line.startswith('+echo ')]
+            self.assertNotIn('', lines)
+            recorded = json.loads('\n'.join(lines))
+            self.assertIn('Documents/PowerShell/Integrations.ps1', recorded)
+            self.assertNotIn('Documents/PowerShell/Project.ps1', recorded)
+            self.assertNotIn('.config/starship.toml', recorded)
 
     @unittest.skipUnless(shutil.which('chezmoi'), 'chezmoi is not installed')
     def test_pulse_without_starship_or_bat(self):

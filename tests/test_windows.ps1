@@ -91,6 +91,24 @@ try {
     }
 
     $profileDir = Join-Path $PSScriptRoot '../home/Documents/PowerShell'
+    & {
+        $profileCopy = Join-Path $testRoot 'disabled profile'
+        Copy-Item -Recurse $profileDir $profileCopy
+        Set-Content (Join-Path $profileCopy 'Integrations.ps1') @'
+$dotfilesDisabled = @('git','bat','eza','nvim','claude','starship')
+'@
+        function eza {}
+        function bat {}
+        function nvim {}
+        function claude {}
+        . (Join-Path $profileCopy 'Shortcuts.ps1')
+        foreach ($name in 'ls','cat','vim','c','g') {
+            $alias = Get-Alias $name -Scope Local -ErrorAction Ignore
+            Assert (!$alias -or $alias.Definition -notin 'eza_ls','bat','nvim','claude','git') "enabled $name"
+        }
+        Assert (!(Test-Path Function:gst)) 'Git shortcuts still active'
+        Assert ($dotfilesNvim -and (Test-Path Function:cm)) 'disabled independent project or chezmoi command'
+    }
     if ($IsWindows) {
         & {
             . "$profileDir/Startup.ps1"
@@ -282,7 +300,7 @@ try {
         function nvim { $script:ProjectCalls++; $global:LASTEXITCODE = 0 }
         $before = $ExecutionContext.InvokeCommand.LocationChangedAction
         $originalLocation = $PWD
-        $savedEnv = @($env:DOT_PROJECT_PATH, $env:DOT_PROJECT_VENV, $env:PULSE_PROJECT)
+        $savedEnv = @($env:DOT_PROJECT_PATH, $env:DOT_PROJECT_VENV, $env:PULSE_PROJECT, $env:PATH, $env:VIRTUAL_ENV)
         try {
             Set-Location -LiteralPath $HOME
             $env:DOT_PROJECT_PATH = $env:DOT_PROJECT_VENV = $env:PULSE_PROJECT = $null
@@ -292,11 +310,21 @@ try {
             $env:PULSE_PROJECT = 'py'
             project-env
             Assert ($script:ProjectCalls -eq 2) 'skipped explicit action or inherited environment'
+            $script:projectNvim = { $global:LASTEXITCODE = 1 }
+            $env:DOT_PROJECT_PATH = Join-Path $testRoot 'project bin'
+            $env:PATH = $env:DOT_PROJECT_PATH + [IO.Path]::PathSeparator + $savedEnv[3]
+            $env:DOT_PROJECT_VENV = 'project'
+            $env:VIRTUAL_ENV = 'manual'
+            $env:PULSE_PROJECT = 'py'
+            $failed = $false
+            try { project-env untrust } catch { $failed = $true }
+            Assert ($failed -and !$env:DOT_PROJECT_PATH -and !$env:PULSE_PROJECT -and
+                    $env:PATH -ceq $savedEnv[3] -and $env:VIRTUAL_ENV -eq 'manual') 'failed refresh leaked project state'
         } finally {
             $ExecutionContext.InvokeCommand.LocationChangedAction = $before
             Remove-Variable DotfilesProjectHook -Scope Global -ErrorAction Ignore
             Set-Location -LiteralPath $originalLocation
-            $env:DOT_PROJECT_PATH, $env:DOT_PROJECT_VENV, $env:PULSE_PROJECT = $savedEnv
+            $env:DOT_PROJECT_PATH, $env:DOT_PROJECT_VENV, $env:PULSE_PROJECT, $env:PATH, $env:VIRTUAL_ENV = $savedEnv
             $env:USERPROFILE = Join-Path $testRoot 'fresh profile'
         }
     }

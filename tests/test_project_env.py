@@ -81,6 +81,64 @@ class Projects(unittest.TestCase):
         (self.repo / 'bun.lock').unlink()
         self.assertTrue(self.resolve(self.package)['PULSE_PROJECT'].startswith('node'))
 
+    def test_git_scope_without_language_marker_at_root(self):
+        (self.repo / 'bun.lock').unlink()
+        self.assertTrue(self.resolve(self.py, 'trust')['VIRTUAL_ENV'])
+        self.assertFalse(self.resolve(self.repo, 'untrust')['PULSE_PROJECT'])
+        self.assertFalse(self.resolve(self.py)['VIRTUAL_ENV'])
+        self.resolve(self.repo, 'untrust')  # Already revoked.
+        self.assertFalse(self.resolve(self.repo, 'trust')['PULSE_PROJECT'])
+        self.assertTrue(self.resolve(self.package)['DOT_PROJECT_PATH'])
+
+    def test_failed_untrust_is_reported(self):
+        self.resolve(self.py, 'trust')
+        record, = (self.home / '.local/state/project-env').iterdir()
+        # unlink must fail even for a privileged test runner.
+        record.unlink()
+        record.mkdir()
+        with self.assertRaises(subprocess.CalledProcessError) as failure:
+            self.resolve(self.repo, 'untrust')
+        self.assertIn('Could not revoke trust', failure.exception.stderr)
+
+    def test_nested_shell_detaches_before_resolving_nvim_and_on_failure(self):
+        (self.venv / 'bin/nvim').symlink_to('/bin/false')
+        (self.package / 'node_modules/.bin/nvim').symlink_to('/bin/false')
+        inherited = self.resolve(self.py, 'trust')
+        self.env.update(inherited, ORIGINAL_PATH=self.env['PATH'])
+        for shell, flags, script in [
+            ('fish', ['--no-config', '-c'], f"""
+                source "{HOME}/dot_config/fish/project.fish"
+                cd "$COURSE"
+                echo $PULSE_PROJECT
+                cd "$HOME"
+                test "$PATH" = "$ORIGINAL_PATH"; and not set -q VIRTUAL_ENV; or exit 1
+                cd "$COURSE/examples"
+                set -gx VIRTUAL_ENV /manual
+                project-env invalid; and exit 2
+                test "$PATH" = "$ORIGINAL_PATH"; and test "$VIRTUAL_ENV" = /manual; or exit 3
+                not set -q PULSE_PROJECT; and not set -q DOT_PROJECT_PATH
+            """),
+            ('zsh', ['-f', '-c'], f"""
+                source "{HOME}/dot_config/zsh/project.zsh"
+                cd "$COURSE"
+                echo "$PULSE_PROJECT"
+                cd "$HOME"
+                [[ $PATH = "$ORIGINAL_PATH" && -z $VIRTUAL_ENV ]] || exit 1
+                cd "$COURSE/examples"
+                export VIRTUAL_ENV=/manual
+                project-env invalid && exit 2
+                [[ $PATH = "$ORIGINAL_PATH" && $VIRTUAL_ENV = /manual && -z $PULSE_PROJECT$DOT_PROJECT_PATH ]]
+            """),
+        ]:
+            with self.subTest(shell=shell):
+                if not shutil.which(shell):
+                    self.skipTest(f'{shell} unavailable')
+                proc = subprocess.run([shell, *flags, script], cwd=self.py, env=self.env,
+                                      capture_output=True, text=True, timeout=10)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertTrue(proc.stdout.startswith('bun'), proc.stdout + proc.stderr)
+                self.assertIn('Usage: project-env', proc.stderr)
+
     def test_neovim_buffer_isolation(self):
         self.resolve(self.py, 'trust')
         shutil.copytree(HOME / 'dot_config/nvim/lua', self.home / '.config/nvim/lua')

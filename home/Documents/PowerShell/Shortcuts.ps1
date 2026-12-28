@@ -23,14 +23,16 @@ function cmg {
     if ($LASTEXITCODE -eq 0 -and $repo) { lazygit -p $repo @args }
 }
 
+$dotfilesDisabled = @()
+if ([IO.File]::Exists("$PSScriptRoot/Integrations.ps1")) { . "$PSScriptRoot/Integrations.ps1" }
 . "$PSScriptRoot/Startup.ps1"
 $dotfilesNvim = Find-DotfilesTool nvim
 if ($dotfilesNvim) {
     if (!$env:EDITOR) { $env:EDITOR = 'nvim' }
     if (!$env:VISUAL) { $env:VISUAL = $env:EDITOR }
-    Set-Alias vim nvim
+    if ('nvim' -notin $dotfilesDisabled) { Set-Alias vim nvim }
 }
-if (Find-DotfilesTool eza) {
+if ('eza' -notin $dotfilesDisabled -and (Find-DotfilesTool eza)) {
     function eza_ls  { eza --color=auto --icons=auto @args }
     function eza_la  { eza --color=auto --icons=auto -a @args }
     function eza_ll  { eza --color=auto --icons=auto -lg @args }
@@ -40,14 +42,15 @@ if (Find-DotfilesTool eza) {
     Set-Alias ll eza_ll
     Set-Alias lla eza_lla
 }
-if (Find-DotfilesTool bat) { Set-Alias cat bat }
-if (Find-DotfilesTool claude) { Set-Alias c claude }
+if ('bat' -notin $dotfilesDisabled -and (Find-DotfilesTool bat)) { Set-Alias cat bat }
+if ('claude' -notin $dotfilesDisabled -and (Find-DotfilesTool claude)) { Set-Alias c claude }
+if ($env:ProgramFiles) { Set-Alias grep findstr }
+if ('git' -in $dotfilesDisabled) { return }
 if ($env:ProgramFiles) {
     foreach ($tool in 'tig', 'less') {
         $toolPath = "$env:ProgramFiles\Git\usr\bin\$tool.exe"
         if ([IO.File]::Exists($toolPath)) { Set-Alias $tool $toolPath }
     }
-    Set-Alias grep findstr
 }
 
 # Keep PowerShell's gc, gl, gp, gm, gcm and gcb aliases intact.

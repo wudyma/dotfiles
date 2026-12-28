@@ -1,14 +1,17 @@
 local project = dofile(vim.fs.joinpath(vim.fs.dirname(arg[0]), "project.lua"))
 project.detach()
 local dir, action = arg[1], arg[2]
-local p = project.detect(dir)
+local p, repo = project.detect(dir)
 if action == "trust" or action == "untrust" then
-	if not p then
+	local root = p and p.repo or repo
+	if not root then
 		error("No project found")
 	end
-	project.trust(p, action == "trust")
-	p.trusted = action == "trust"
-	io.stderr:write(action .. " " .. p.repo .. "\n")
+	project.trust(root, action == "trust")
+	if p then
+		p.trusted = action == "trust"
+	end
+	io.stderr:write(action .. " " .. root .. "\n")
 elseif action and action ~= "" then
 	error("Usage: project-env [trust|untrust]")
 end

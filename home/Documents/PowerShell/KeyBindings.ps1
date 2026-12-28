@@ -11,4 +11,4 @@ Set-PSReadLineKeyHandler -Chord Ctrl+l -Function ClearScreen
 Set-PSReadLineKeyHandler -Chord RightArrow -Function ForwardChar
 
 $fzfFile = "$PSScriptRoot/Fzf.ps1"
-if ([IO.File]::Exists($fzfFile)) { . $fzfFile }
+if ('fzf' -notin $dotfilesDisabled -and [IO.File]::Exists($fzfFile)) { . $fzfFile }

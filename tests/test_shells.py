@@ -117,6 +117,19 @@ class ShellTests(unittest.TestCase):
         self.env['EZA_CONFIG_DIR'] = '/custom/eza'
         self.assertEqual(self.run_shell('fish', probe).stdout.strip(), '/custom/eza')
 
+    def test_macos_zsh_eza_theme_and_overrides(self):
+        self.env.pop('EZA_CONFIG_DIR', None)
+        probe = 'OSTYPE=darwin; source "$ZDOTDIR/.zshrc"; printenv EZA_CONFIG_DIR || true'
+        self.assertEqual(self.run_shell('zsh', probe).stdout, '')
+        theme = self.root / '.config/eza/theme.yml'
+        theme.parent.mkdir()
+        theme.touch()
+        self.assertEqual(self.run_shell('zsh', probe).stdout.strip(), str(theme.parent))
+        self.env['EZA_CONFIG_DIR'] = '/custom/eza'
+        self.assertEqual(self.run_shell('zsh', probe).stdout.strip(), '/custom/eza')
+        (self.zsh / 'local.zsh').write_text('export EZA_CONFIG_DIR=/local/eza\n')
+        self.assertEqual(self.run_shell('zsh', probe).stdout.strip(), '/local/eza')
+
     def test_zsh_noninteractive_only_sets_environment(self):
         result = self.run_shell('zsh', 'source "$ZDOTDIR/.zshrc"; printf "%s %s" "$TERM" "$EDITOR"')
         self.assertEqual(result.stdout, 'screen-256color nvim')
@@ -256,6 +269,34 @@ class ShellTests(unittest.TestCase):
         self.assertIn('TERM=screen-256color', result.stdout)
         self.assertFalse(self.marker.exists())
         self.assertNotIn('Unknown command', result.stderr)
+
+    def test_fzf_preview_in_noninteractive_fish_child(self):
+        self.render_integrations(['starship', 'bat'])
+        (self.bin / 'zoxide').unlink()
+        (self.bin / 'fzf').symlink_to(self.bin / 'sudo')
+        (self.bin / 'eza').symlink_to(self.bin / 'sudo')
+        for key in ('fzf_preview_file_cmd', 'fzf_preview_dir_cmd'):
+            self.env.pop(key, None)
+        (self.root / 'sample file.txt').write_text('preview works\n')
+        (self.root / 'sample.txt').write_text('git preview works\n')
+        # Just like fzf, start a separate fish -c with the deployed config.
+        result = self.run_shell('fish', """
+            source "$XDG_CONFIG_HOME/fish/config.fish"
+            cd "$HOME"
+            set -l child (status fish-path)
+            $child -c '
+                set -q _fzf_search_vars_command; and exit 1
+                test "$fzf_preview_file_cmd" = "head -n 500 --"; or exit 2
+                string match -q "eza *" -- "$fzf_preview_dir_cmd"; or exit 3
+                _fzf_preview_file "sample file.txt"; or exit 4
+                _fzf_preview_changed_file "?? sample.txt"
+            '
+        """, interactive=True)
+        self.assertIn('preview works', result.stdout)
+        self.assertIn('Untracked', result.stdout)
+        self.assertIn('git preview works', result.stdout)
+        self.assertNotIn('Unknown command', result.stderr)
+        self.assertFalse(self.marker.exists())
 
     def test_shell_integrations_obey_opt_out_even_with_commands_installed(self):
         for name in ('bat', 'eza', 'fzf', 'nvim'):

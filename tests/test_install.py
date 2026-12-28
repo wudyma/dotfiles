@@ -47,7 +47,8 @@ class InstallerTests(unittest.TestCase):
         if code is not None:
             command = ["/bin/bash", "-c", 'source "$1"; ' + code,
                        "test", str(self.script), *args]
-        result = subprocess.run(command, env=self.env, text=True, capture_output=True)
+        result = subprocess.run(command, env=self.env, text=True, capture_output=True,
+                                stdin=subprocess.DEVNULL, start_new_session=True, timeout=30)
         if success:
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertNotIn("unexpected-command", result.stderr)
@@ -60,6 +61,36 @@ class InstallerTests(unittest.TestCase):
     def test_links_dry_run_does_not_write(self):
         self.run_install("--links-only", "-n")
         self.assertEqual(list(self.user_dir.iterdir()), [])
+
+    @unittest.skipUnless(shutil.which("chezmoi"), "requires chezmoi")
+    def test_links_initializes_chezmoi_once_for_normal_cm_commands(self):
+        config = self.user_dir / ".config/chezmoi/chezmoi.toml"
+        self.env["XDG_CONFIG_HOME"] = str(config.parent.parent)
+        (self.bin / "delta").symlink_to("/bin/false")
+        self.run_install("--links-only")
+        settings = tomllib.loads(config.read_text())
+        self.assertEqual(settings["sourceDir"], str(self.repo))
+        self.assertEqual(settings["edit"]["command"], "nvim")
+        self.assertEqual(settings["diff"], {"pager": "delta", "pagerArgs": ["--line-numbers"]})
+        tools = subprocess.check_output(["chezmoi", "execute-template", '{{ template "tools" . }}'],
+                                        env=self.env, cwd=self.user_dir, text=True)
+        self.assertRegex(tools, r"(?m)^fish +enabled ")
+        local = 'sourceDir = "~/other checkout"\n[edit]\ncommand = "vim"\n'
+        config.write_text(local)
+        result = self.run_install("--links-only")
+        self.assertIn("sourceDir", result.stdout)
+        self.assertEqual(config.read_text(), local)
+
+    @unittest.skipUnless(shutil.which("chezmoi"), "requires chezmoi")
+    def test_links_keeps_preexisting_conflicts(self):
+        local = self.user_dir / ".config/fish/config.fish"
+        local.parent.mkdir(parents=True)
+        local.write_text("local customizations\n")
+        result = self.run_install("--links-only", success=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("config.fish", result.stdout + result.stderr)
+        self.assertEqual(local.read_text(), "local customizations\n")
+        self.assertFalse((self.user_dir / ".local/state/chezmoi/dotfiles-sha256.json").exists())
 
     @unittest.skipUnless(shutil.which("chezmoi"), "chezmoi is not installed")
     def test_apply_is_idempotent_and_keeps_local_settings(self):
@@ -227,6 +258,64 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(yazi["open"]["prepend_rules"][0]["use"], [opener, "open"])
         apply([])
         self.assertTrue(all((self.user_dir / p).exists() for p in paths))
+
+    @unittest.skipUnless(sys.platform == "linux" and shutil.which("chezmoi"), "Linux and chezmoi only")
+    def test_sequential_withdrawal_uses_last_verified_content(self):
+        home = self.user_dir
+        self.env["XDG_CONFIG_HOME"] = str(home / ".config")
+        for name in ("delta", "bat"):
+            (self.bin / name).symlink_to("/bin/true")
+
+        def cm(*args, off=()):
+            return subprocess.check_output(
+                ["chezmoi", "--source", str(self.repo), "--no-tty", "--no-pager",
+                 "--override-data", json.dumps({"disabledTools": off}), *args],
+                env=self.env, cwd=home, input="", text=True, timeout=15)
+
+        off = ["bat", "ropen"]
+        cm("apply", off=off)
+        state = home / ".local/state/chezmoi/dotfiles-sha256.json"
+        recorded = json.loads(state.read_text())
+        self.assertIn("TwoDark", (home / ".gitconfig.delta").read_text())
+        yazi = home / ".config/yazi"
+        original = {p: (home / p).read_bytes() for p in (
+            ".gitconfig.delta", ".config/yazi/keymap.toml", ".config/yazi/yazi.toml", ".config/yazi/package.toml")}
+        for path, contents in original.items():
+            self.assertEqual(recorded[path], hashlib.sha256(contents).hexdigest())
+        # A scripts-only run must never bless a user's edit as deployed content.
+        (yazi / "theme.toml").write_text("# local theme\n")
+        cm("apply", "--include=scripts", off=off)
+        self.assertEqual(json.loads(state.read_text()), recorded)
+        # Changing the source before withdrawal should not strand the installed version.
+        (self.repo / "home/dot_config/yazi/package.toml").write_text("# updated\n")
+        off += ["yazi", "delta"]
+        cm("apply", "--dry-run", off=off)
+        self.assertEqual(json.loads(state.read_text()), recorded)
+        self.assertTrue((home / ".gitconfig.delta").exists())
+        cm("apply", off=off)
+        cm("apply", off=off)
+        backup, = (home / ".local/state/dotfiles").glob("disabled-*")
+        for path, contents in original.items():
+            self.assertFalse((home / path).exists(), path)
+            self.assertEqual((backup / path).read_bytes(), contents)
+        self.assertEqual((yazi / "theme.toml").read_text(), "# local theme\n")
+        report = cm("execute-template", '{{ template "tools" (set . "toolsMode" "check") }}', off=off)
+        self.assertRegex(report, r"(?m)^yazi +disabled .*remaining .config/yazi/theme.toml")
+        self.assertNotIn("remaining .gitconfig.delta", report)
+
+    @unittest.skipUnless(sys.platform == "linux" and shutil.which("chezmoi"), "Linux and chezmoi only")
+    def test_withdraw_before_first_deployment_record(self):
+        for name in ("delta", "bat"):
+            (self.bin / name).symlink_to("/bin/true")
+        for tools, flags in [
+            (["bat", "remote-preview"], ["--include=dirs,files"]),
+            (["bat", "remote-preview", "delta", "yazi"], []),
+        ]:
+            subprocess.run(["chezmoi", "--source", str(self.repo), "--no-tty", "--override-data",
+                            json.dumps({"disabledTools": tools}), "apply", *flags], check=True,
+                           env=self.env, cwd=self.user_dir, capture_output=True, timeout=15)
+        self.assertFalse((self.user_dir / ".gitconfig.delta").exists())
+        self.assertFalse((self.user_dir / ".config/yazi").exists())
 
     @unittest.skipUnless(shutil.which("chezmoi"), "requires chezmoi")
     def test_machine_local_tool_selection(self):

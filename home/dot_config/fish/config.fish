@@ -38,7 +38,8 @@ if test -f "$local_config"
     source "$local_config"
 end
 
-# Only environment setup belongs in non-interactive shells.
+# fzf runs previews in a new, non-interactive Fish process.
+test -f "$config_dir/fzf.fish"; and source "$config_dir/fzf.fish"
 status is-interactive; or return
 
 function cm --wraps chezmoi
@@ -80,9 +81,8 @@ for depth in 2 3 4 5
     abbr -a --position anywhere -- $dots $parents
 end
 
-test -f "$config_dir/fzf.fish"; and source "$config_dir/fzf.fish"
 test -f "$config_dir/zoxide.fish"; and source "$config_dir/zoxide.fish"
 source "$config_dir/integrations.fish"
-if command -q nvim; and test -f "$HOME/.config/project-env/shell.lua"
+if test -f "$config_dir/project.fish"; and test -f "$HOME/.config/project-env/shell.lua"
     source "$config_dir/project.fish"
 end

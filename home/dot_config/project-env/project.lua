@@ -101,13 +101,18 @@ local function trust_file(root)
 	return fs.joinpath(state, vim.fn.sha256(root))
 end
 
-function M.trust(project, enable)
-	local file = trust_file(project.repo)
+function M.trust(root, enable)
+	local file = trust_file(root)
 	if enable then
 		vim.fn.mkdir(state, "p", 448)
-		vim.fn.writefile({ project.repo }, file, "b")
+		if vim.fn.writefile({ root }, file, "b") ~= 0 or read(file) ~= root then
+			error("Could not save trust for " .. root)
+		end
 	else
-		vim.fn.delete(file)
+		local ok, err, code = uv.fs_unlink(file)
+		if not ok and code ~= "ENOENT" then
+			error("Could not revoke trust for " .. root .. ": " .. err)
+		end
 	end
 end
 
@@ -230,10 +235,9 @@ local function find(start, ft, root_only)
 		end
 		dir = parent
 	end
-	if not rule then
-		return
+	if not root_only then
+		return dirs, rule, marker, repo
 	end
-	return dirs, rule, marker, repo
 end
 
 function M.root(start)
@@ -243,7 +247,8 @@ end
 function M.detect(start, ft)
 	local dirs, rule, marker, repo = find(start, ft)
 	if not rule then
-		return
+		-- Even a checkout with markers only in subdirectories has a trust scope.
+		return nil, repo
 	end
 	local p = { root = dirs[1], repo = repo or dirs[1], kind = rule[1], marker = marker, bins = {} }
 	p.trusted = read(trust_file(p.repo)) == p.repo

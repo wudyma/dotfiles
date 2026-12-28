@@ -1,0 +1,17 @@
+{{- if eq .chezmoi.os "windows" -}}
+{{- with includeTemplate ".chezmoitemplates/record-deployment" . -}}
+@echo off
+setlocal DisableDelayedExpansion
+cd /d "%CHEZMOI_DEST_DIR%" || exit /b 1
+if not exist ".local\state\chezmoi" mkdir ".local\state\chezmoi"
+cd ".local\state\chezmoi" || exit /b 1
+set "tmpfile=dotfiles-%RANDOM%-%RANDOM%.tmp"
+(
+{{ range splitList "\n" (trim .) -}}
+echo {{ . }}
+{{ end -}}
+) > "%tmpfile%" || exit /b 1
+move /y "%tmpfile%" dotfiles-sha256.json >nul
+exit /b %errorlevel%
+{{ end -}}
+{{- end -}}

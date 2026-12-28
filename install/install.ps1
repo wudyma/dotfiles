@@ -226,8 +226,11 @@ function Install-Dotfiles {
     }
     if (!(Get-Command chezmoi -ErrorAction SilentlyContinue)) { throw 'chezmoi is required for configuration' }
     Initialize-ChezmoiConfig
-    chezmoi --source $DotfilesDir --less-interactive apply
+    # Prompt on file conflicts, not on regenerated after-scripts.
+    chezmoi --source $DotfilesDir --less-interactive apply --exclude=scripts
     if ($LASTEXITCODE -ne 0) { throw 'chezmoi apply failed' }
+    chezmoi --source $DotfilesDir apply --include=scripts
+    if ($LASTEXITCODE -ne 0) { throw 'chezmoi after-scripts failed' }
     Initialize-Ghq
     Connect-PowerShellProfile $PROFILE.CurrentUserCurrentHost
 }

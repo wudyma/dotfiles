@@ -34,13 +34,13 @@ alias claude-yolo "claude --dangerously-skip-permissions"
 # Respect existing fzf.fish preview commands.
 {{ if not (has "bat" $off) -}}
 if type -q bat; and not set -q fzf_preview_file_cmd
-    set -g fzf_preview_file_cmd 'bat --paging=never --style=numbers --color=always --line-range=:500 --'
+    set -gx fzf_preview_file_cmd 'bat --paging=never --style=numbers --color=always --line-range=:500 --'
 end
 {{ end -}}
-set -q fzf_preview_file_cmd; or set -g fzf_preview_file_cmd 'head -n 500 --'
+set -q fzf_preview_file_cmd; or set -gx fzf_preview_file_cmd 'head -n 500 --'
 {{ if not (has "eza" $off) -}}
 if type -q eza; and not set -q fzf_preview_dir_cmd
-    set -g fzf_preview_dir_cmd 'eza --all --color=always --icons=always --'
+    set -gx fzf_preview_dir_cmd 'eza --all --color=always --icons=always --'
 end
 {{ end -}}
 {{ end -}}

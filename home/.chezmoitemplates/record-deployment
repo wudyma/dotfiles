@@ -1,0 +1,30 @@
+{{- /* run_after sees the files actually applied. Never record edits, skipped
+       conflicts or symlinks as a new baseline. PDF.js has its own verifier. */ -}}
+{{- $previous := includeTemplate ".chezmoitemplates/deployed" . -}}
+{{- if $previous -}}
+  {{- $hashes := $previous | mustFromJson -}}
+  {{- $data := dict "chezmoi" (dict "os" .chezmoi.os) "disabledTools" (get . "disabledTools" | default list) "skipPdfAssets" true -}}
+  {{- $targets := output .chezmoi.executable "--source" .chezmoi.config.sourceDir
+      "--destination" .chezmoi.destDir "--config" .chezmoi.configFile
+      "--persistent-state" (joinPath .chezmoi.cacheDir "withdraw-preview.boltdb")
+      "--override-data" (toJson $data) "dump" "--include=files" "--format=json" | mustFromJson -}}
+  {{- range $name, $entry := $targets -}}
+    {{- $path := replace "\\" "/" $name -}}
+    {{- /* The Windows writer emits one literal line per entry in a .cmd file. */ -}}
+    {{- if not (regexMatch "^[A-Za-z0-9_ @./+-]+$" $path) }}{{ continue }}{{ end -}}
+    {{- $dir := $.chezmoi.destDir -}}
+    {{- range initial (splitList "/" $path) -}}
+      {{- $dir = joinPath $dir . -}}
+      {{- $info := lstat $dir -}}
+      {{- if or (not $info) (ne $info.type "dir") }}{{ $dir = "" }}{{ break }}{{ end -}}
+    {{- end -}}
+    {{- if not $dir }}{{ continue }}{{ end -}}
+    {{- $file := joinPath $.chezmoi.destDir $path -}}
+    {{- with lstat $file -}}
+      {{- if and (eq .type "file") (eq (include $file) (get $entry "contents")) -}}
+        {{- $_ := set $hashes $path (sha256sum (get $entry "contents")) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if ne ($hashes | toJson) $previous }}{{ $hashes | toPrettyJson }}{{ end -}}
+{{- end -}}

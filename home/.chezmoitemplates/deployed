@@ -1,0 +1,23 @@
+{{- /* Only read a regular manifest under the destination's own state tree. */ -}}
+{{- $dir := .chezmoi.destDir -}}
+{{- range list ".local" "state" "chezmoi" -}}
+  {{- $dir = joinPath $dir . -}}
+  {{- with lstat $dir -}}
+    {{- if ne .type "dir" }}{{ $dir = "" }}{{ break }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- if $dir -}}
+  {{- $file := joinPath $dir "dotfiles-sha256.json" -}}
+  {{- $hashes := dict -}}
+  {{- with lstat $file -}}
+    {{- if ne .type "file" }}{{ fail "Expected a regular dotfiles-sha256.json" }}{{ end -}}
+    {{- $hashes = include $file | mustFromJson -}}
+    {{- if not (kindIs "map" $hashes) }}{{ fail "Invalid dotfiles-sha256.json" }}{{ end -}}
+    {{- range $path, $hash := $hashes -}}
+      {{- if or (not (regexMatch "^[A-Za-z0-9_ @./+-]+$" $path)) (not (regexMatch "^[0-9a-f]{64}$" $hash)) -}}
+        {{- fail "Invalid entry in dotfiles-sha256.json" -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $hashes | toJson -}}
+{{- end -}}

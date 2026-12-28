@@ -32,6 +32,9 @@ Full setup installs chezmoi through Homebrew, applies the configs, installs shel
 plugins, and sets Fish as the default shell. With chezmoi already
 installed, use `./install/install.sh --links-only` for configuration only.
 Use `--plugins-only` for plugins. Both modes support `--dry-run`.
+Full setup and `--links-only` initialize a missing chezmoi configuration with
+the checkout path, Neovim and the delta pager when available. They preserve
+existing settings and warn if `sourceDir` points to another checkout.
 
 ### Windows with Rex and PowerShell 7
 
@@ -159,7 +162,7 @@ exact names for `disabledTools`. From any other shell, run
 |---|---|
 | `cm tools` | Configuration switches and the paths they manage |
 | `cm tools --all` | Configuration groups, platform packages, shell plugins, Neovim plugins and Mason tools |
-| `cm tools --check` | Command availability, missing deployed files and selected dependencies for enabled groups |
+| `cm tools --check` | Missing commands, files and dependencies for enabled groups, plus remaining files for disabled groups |
 
 The inventory is read-only. `ON PATH` reports command discovery in the current
 shell environment. A GUI application may be installed without its CLI on PATH.
@@ -193,11 +196,17 @@ preserving their relative paths, and prunes empty directories within the tool.
 Use `chezmoi apply --include=scripts` to run just the scripts when other
 pending changes need separate review.
 
-Withdrawal checks each path against the files the repository would currently
-deploy with all tools enabled. Files with different contents, local overrides
-such as `~/.config/zsh/local.zsh`, history, caches and unrelated files stay in place.
-The check compares contents, so an older deployment can also be left in place.
-A dry run or an apply targeting an unrelated file leaves disabled tools alone.
+After a full apply, chezmoi records SHA-256 digests in
+`~/.local/state/chezmoi/dotfiles-sha256.json` for regular files that match
+the rendered configuration. This lets you disable tools in stages. For
+example, disabling bat changes the delta theme, and disabling delta later
+withdraws that exact variant. A files-only apply skips the recording script.
+
+Withdrawal compares each managed file with its last verified digest. On older
+installations without a record it checks known template variants. Edited files,
+local overrides such as `~/.config/zsh/local.zsh`, history and caches stay in
+place. Review any `remaining` paths in `cm tools --check` if a disabled tool
+still loads settings. A dry run or an unrelated target leaves disabled tools alone.
 
 To re-enable a tool, remove its name from the list and run `chezmoi apply`.
 If chezmoi asks about a missing file, review the path and choose `overwrite`
@@ -237,9 +246,10 @@ Fish plugins are vendored, so a fresh clone needs no Fisher bootstrap or downloa
 The pinned fzf.fish version requires Fish 4+, fzf 0.33+, fd 8.5+, and bat 0.16+;
 the full installer obtains these tools through Homebrew.
 
-Environment variables are available to scripts; aliases, bindings, zoxide, and
-Starship are initialized only in interactive shells. Fish and Zsh preserve the
-terminal-provided `TERM`.
+Fish makes fzf preview functions available to non-interactive child shells.
+Aliases, bindings, zoxide and Starship initialize only in interactive shells.
+Fish and Zsh preserve the terminal-provided `TERM`. On macOS both shells use
+the deployed eza theme in `~/.config/eza` unless `EZA_CONFIG_DIR` is already set.
 Inherited locale settings are preserved. User, Bun, and Cargo binary directories
 are available in both shells without accumulating duplicate PATH entries on reload.
 Local overrides load after shared environment defaults. Linux selects the K3s
@@ -247,7 +257,7 @@ kubeconfig when the file exists and `KUBECONFIG` is unset. Add version-specific
 paths such as a separate TeX Live installation to the local overrides.
 
 After changing `disabledTools`, run `cm apply` and open a fresh shell. chezmoi
-renders the Fish and Zsh integrations at apply time. Disabling `starship`
+renders the Fish, Zsh and PowerShell integrations at apply time. Disabling `starship`
 skips prompt initialization. Disabling `bat`, `eza`, `git`, `nvim` or `claude`
 omits the corresponding interactive aliases. Commands remain available by
 their full names. The default editor stays `nvim` unless overridden locally.
@@ -309,7 +319,11 @@ executables to take precedence on PATH throughout that checkout. Decisions
 are local to the canonical Git root or the nearest project root outside Git,
 under `~/.local/state/project-env/`. Review them when reusing a checkout path.
 Run `project-env untrust` to revoke access or `project-env` to refresh after
-installing dependencies. Other open shells refresh on their next directory change.
+installing dependencies. Both trust commands work at the Git root even when
+only subdirectories contain language markers. Other open shells refresh on
+their next directory change. Each shell resolves Neovim outside the automatic
+project paths and clears the previous environment before refreshing. If a
+refresh fails, manual environment settings stay in effect.
 Add `project-env` to `disabledTools` to disable the integration.
 
 - A Python project uses an existing `.venv` and sets `VIRTUAL_ENV`. Manual
