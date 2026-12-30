@@ -308,43 +308,35 @@ the XDG state and cache directories. Existing `~/.zsh_history` is reused.
 
 ### Project environments
 
-Fish, Zsh and PowerShell run the [shared resolver](home/dot_config/project-env/project.lua)
-at interactive startup and on directory changes. It uses Neovim's built-in Lua
-runtime through `nvim -l` without loading editor plugins. Pulse displays one
-project label such as `py 3.13`, `bun 1.4.5` or `go 1.25`. It stays quiet
-outside projects. A label identifies a project even before you trust it.
+Fish, Zsh and PowerShell leave `PATH` and `VIRTUAL_ENV` alone when you change
+directories. Run project commands explicitly in a trusted checkout.
 
-Run `project-env trust` once in a repository you control. This allows local
-executables to take precedence on PATH throughout that checkout. Decisions
-are local to the canonical Git root or the nearest project root outside Git,
-under `~/.local/state/project-env/`. Review them when reusing a checkout path.
-Run `project-env untrust` to revoke access or `project-env` to refresh after
-installing dependencies. Both trust commands work at the Git root even when
-only subdirectories contain language markers. Other open shells refresh on
-their next directory change. Each shell resolves Neovim outside the automatic
-project paths and clears the previous environment before refreshing. If a
-refresh fails, manual environment settings stay in effect.
-Add `project-env` to `disabledTools` to disable the integration.
+| Task | Command |
+| --- | --- |
+| Prepare a uv environment for the editor | `uv sync` |
+| Check the project's Python version or run tests | `uv run python --version` or `uv run pytest` |
+| Install workspace dependencies with Bun | `bun install` |
+| Run a package script or local TypeScript compiler | `bun run dev` or `bun run tsc --noEmit` |
 
-- A Python project uses an existing `.venv` and sets `VIRTUAL_ENV`. Manual
-  environments and Conda take precedence in the shell. A new uv checkout
-  needs `uv sync` before it can supply a working environment.
-- Bun and Node workspaces use the closest `node_modules/.bin` first, then
-  parent bins up to the lockfile. The nearest project wins when switching
-  between a workspace and a nested Python project.
-- Ruby and PHP can supply `bin` and `vendor/bin`. Rust, Go, JVM, .NET, C/C++,
-  Zig, Swift, Deno, Elixir, Dart, Julia and Lua have project markers too.
-  Go, Rust, JVM and Ruby versions come from project declarations when present.
-  Language toolchains keep control of runtime selection.
-- To add a language, extend the resolver's `rules` table with a label and
-  marker filenames. Optional fields specify filetypes, a version file and a
-  local binary directory. Directory changes never install packages, source
-  activation scripts or run project tasks.
+[Pulse](home/dot_config/starship.toml) uses Starship's built-in language
+modules. They inspect the current directory, so labels can change in a
+subdirectory. The Python module shows `py` and any active environment name.
+A Starship custom module adds the major and minor version from
+`.venv/pyvenv.cfg`, falling back to an explicit `.python-version` pin.
+It never starts Python or infers a version from a compatibility range.
 
-Neovim resolves each file independently. Use `:ProjectInfo` to check the
-project, interpreter, local TypeScript SDK and attached language servers.
-The trust setting controls PATH and the project Ruff binary. Editor plugins
-and language servers have their own trust behavior.
+`bun 1.4` and `node 26.15` describe separate runtimes on the shell path.
+Starship hides the Node.js label when a Bun lockfile or `bunfig.toml` is
+present. A script run through Bun may still use Node.js via its shebang.
+
+Neovim attaches language servers per buffer. Use `:ProjectInfo` to see the
+local interpreter or TypeScript SDK on disk and the attached servers' roots.
+For another language, add its Starship module to the main prompt and configure
+its language server in Neovim. The smaller prompts inherit the module list.
+
+When upgrading from `project-env`, open a fresh terminal after `chezmoi apply`.
+Unmodified hooks and Lua files move to `~/.local/state/dotfiles/disabled-*/`.
+Old trust records are ignored. You can remove `project-env` from `disabledTools`.
 
 ### Project navigation
 
@@ -553,6 +545,10 @@ The host uses a muted `@` and regular amber text so the bold path stands out.
 Pulse uses forward slashes for display and abbreviates the default ghq prefix
 `~/repos/github.com/`. Other hosts keep their domain within the directory
 depth limit.
+
+In Rex, Fish, Zsh and the PowerShell Pulse prompt restore a blinking bar
+when interactive programs return control. Neovim keeps its own cursor
+shapes for normal, insert and replace modes.
 
 [Fish](home/dot_config/fish/pulse.fish) uses `◇` locally and `◆` with a hostname
 over SSH or in Rex on Linux. Enter collapses the prompt to a short directory

@@ -1,4 +1,3 @@
-require("wudyma.utils.project").setup()
 require("mason").setup()
 require("mason-tool-installer").setup({
 	ensure_installed = {

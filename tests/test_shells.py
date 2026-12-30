@@ -151,6 +151,74 @@ class ShellTests(unittest.TestCase):
                 self.assertEqual(result.stdout, 'C|C|local-editor|/local/eza')
                 self.assertEqual(result.stderr, '')
 
+    def test_cd_preserves_the_callers_environment(self):
+        for name in ('starship', 'zoxide'):
+            (self.bin / name).unlink()
+        (self.bin / 'nvim').symlink_to(self.bin / 'git')
+        self.env['VIRTUAL_ENV'] = '/manual'
+        (self.root / 'workspace/node_modules/.bin').mkdir(parents=True)
+        (self.root / 'workspace/bun.lock').touch()
+        (self.root / 'workspace/examples/.venv/bin').mkdir(parents=True)
+        (self.root / 'workspace/examples/pyproject.toml').touch()
+        # A user may have edited these old files, so withdrawal can leave them behind.
+        (self.root / '.config/project-env').mkdir()
+        (self.root / '.config/project-env/shell.lua').touch()
+        (self.config / 'fish/project.fish').write_text('nvim\n')
+        (self.zsh / 'project.zsh').write_text('nvim\n')
+        for shell, code in (
+            ('fish', '''
+                source "$XDG_CONFIG_HOME/fish/config.fish"
+                set -l initial "$PATH"
+                for dir in ~/workspace ~/workspace/examples ~
+                    cd "$dir"; or exit 1
+                    test "$PATH" = "$initial"; and test "$VIRTUAL_ENV" = /manual; or exit 2
+                end
+            '''),
+            ('zsh', '''
+                source "$ZDOTDIR/.zshrc"
+                initial=$PATH
+                for dir in ~/workspace ~/workspace/examples ~; do
+                    cd "$dir" || exit 1
+                    [[ $PATH = "$initial" && $VIRTUAL_ENV = /manual ]] || exit 2
+                done
+            '''),
+        ):
+            with self.subTest(shell=shell):
+                self.run_shell(shell, code, interactive=True)
+                self.assertFalse(self.marker.exists())
+
+    @unittest.skipUnless(os.name == 'posix' and shutil.which('fish'), 'requires a Unix Fish terminal')
+    def test_rex_cursor_after_tui(self):
+        import pty
+
+        for name in ('starship', 'zoxide'):
+            (self.bin / name).unlink()
+        code = r'''
+            source "$XDG_CONFIG_HOME/fish/config.fish"
+            printf '\e[0 q'
+            emit fish_postexec nvim
+            printf 'END'
+        '''
+        for term, program, block, bar in (
+            ('xterm-rex', '', '', True),
+            ('xterm-256color', 'rex', '', True),
+            ('xterm-256color', '', 'test', True),
+            ('xterm-256color', '', '', False),
+        ):
+            with self.subTest(term=term, program=program, block=block):
+                master, slave = pty.openpty()
+                try:
+                    result = subprocess.run([shutil.which('fish'), '--no-config', '-i', '-c', code],
+                                            env=dict(self.env, TERM=term, TERM_PROGRAM=program, REX_BLOCK=block),
+                                            stdout=slave, stderr=subprocess.PIPE, timeout=8)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    os.set_blocking(master, False)
+                    output = os.read(master, 4096)
+                    self.assertIn(b'\x1b[0 q' + (b'\x1b[5 q' if bar else b'') + b'END', output)
+                finally:
+                    os.close(slave)
+                    os.close(master)
+
     def test_reloading_shell_config_does_not_duplicate_paths(self):
         for directory in ('bin', '.local/bin', '.bun/bin', '.cargo/bin'):
             (self.root / directory).mkdir(parents=True, exist_ok=True)

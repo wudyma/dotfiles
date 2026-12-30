@@ -1,7 +1,7 @@
 {{- $off := get . "disabledTools" | default list -}}
 # Generated from disabledTools. Missing commands are checked separately.
 $dotfilesDisabled = @(
-{{ range list "bat" "claude" "eza" "git" "nvim" "starship" "project-env" "fzf" "zoxide" -}}
+{{ range list "bat" "claude" "eza" "git" "nvim" "starship" "fzf" "zoxide" -}}
 {{ if has . $off }}    '{{ . }}'
 {{ end -}}
 {{ end -}}

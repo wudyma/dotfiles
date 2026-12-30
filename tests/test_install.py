@@ -174,7 +174,7 @@ class InstallerTests(unittest.TestCase):
         config = self.user_dir / ".config/chezmoi/chezmoi.toml"
         self.env["XDG_CONFIG_HOME"] = str(config.parent.parent)
         config.parent.mkdir(parents=True)
-        config.write_text('[data]\ndisabledTools = ["zsh", "zed", "rex"]\n')
+        config.write_text('[data]\ndisabledTools = ["zsh", "zed", "rex", "project-env"]\n')
         output = subprocess.check_output(
             ["chezmoi", "--source", str(self.repo), "execute-template", '{{ template "tools" . }}'],
             env=self.env, text=True, cwd=self.root)
@@ -189,6 +189,7 @@ class InstallerTests(unittest.TestCase):
         self.assertIn(["ghq", "enabled", ".config/ghq"], rows)
         self.assertNotIn("zed", output)  # old disabledTools entries still work
         self.assertNotIn("rex", tools)
+        self.assertNotIn("project-env", output)
         subprocess.run(["chezmoi", "--source", str(self.repo), "managed"], env=self.env,
                        cwd=self.root, stdout=subprocess.DEVNULL, check=True)
         self.assertIn(["windows-terminal", "skipped", "not applicable on this platform"], rows)
@@ -420,6 +421,39 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual((vendor / "manifest.json").read_text(), "personal edits\n")
         self.assertFalse((vendor / "bass").exists())
         self.assertFalse((config / "starship/starship.seth.toml").exists())
+
+    @unittest.skipUnless(shutil.which("chezmoi"), "requires chezmoi")
+    def test_retired_project_hooks(self):
+        self.env["XDG_CONFIG_HOME"] = str(self.user_dir / ".config")
+        manifest = self.repo / "home/.chezmoitemplates/retired-shell-files.json"
+        retired = json.loads(manifest.read_text())
+        shared = [".config/project-env/project.lua", ".config/project-env/shell.lua"]
+        unix = [".config/zsh/project.zsh", ".config/fish/project.fish"]
+        windows = "Documents/PowerShell/Project.ps1"
+        for name in shared + unix + [windows]:
+            path = self.user_dir / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("old " + name)
+            retired[name].append(hashlib.sha256(path.read_bytes()).hexdigest())
+        manifest.write_text(json.dumps(retired))
+        plan = subprocess.check_output(
+            ["chezmoi", "--source", str(self.repo), "--override-data", '{"chezmoi":{"os":"windows"}}',
+             "execute-template", '{{ includeTemplate ".chezmoitemplates/withdraw.json.tmpl" . }}'],
+            env=self.env, cwd=self.root)
+        self.assertCountEqual(json.loads(plan), shared + [windows])
+        self.assertEqual(json.loads(plan)[windows]["root"], "Documents/PowerShell")
+
+        edited = self.user_dir / unix[0]
+        edited.write_text("local edits")
+        self.run_install("--links-only")
+        self.run_install("--links-only")
+        backup, = (self.user_dir / ".local/state/dotfiles").glob("disabled-*")
+        for name in shared + [unix[1]]:
+            self.assertFalse((self.user_dir / name).exists())
+            self.assertEqual((backup / name).read_text(), "old " + name)
+        self.assertFalse((self.user_dir / ".config/project-env").exists())
+        self.assertEqual(edited.read_text(), "local edits")
+        self.assertTrue((self.user_dir / windows).exists())
 
     @unittest.skipUnless(shutil.which("chezmoi"), "requires chezmoi")
     def test_withdraw_disabled_tools_and_restore(self):

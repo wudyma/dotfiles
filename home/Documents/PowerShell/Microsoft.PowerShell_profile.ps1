@@ -15,8 +15,4 @@ if ([IO.File]::Exists($localProfile)) { . $localProfile }
 . "$PSScriptRoot/KeyBindings.ps1"
 if ([IO.File]::Exists("$PSScriptRoot/Colors.ps1")) { . "$PSScriptRoot/Colors.ps1" }
 if ('zoxide' -notin $dotfilesDisabled -and [IO.File]::Exists("$PSScriptRoot/Zoxide.ps1")) { . "$PSScriptRoot/Zoxide.ps1" }
-if ('project-env' -notin $dotfilesDisabled -and $dotfilesNvim -and
-    [IO.File]::Exists("$PSScriptRoot/Project.ps1") -and [IO.File]::Exists("$HOME/.config/project-env/shell.lua")) {
-    . "$PSScriptRoot/Project.ps1"
-}
 if ('starship' -notin $dotfilesDisabled) { . "$PSScriptRoot/Pulse.ps1" }

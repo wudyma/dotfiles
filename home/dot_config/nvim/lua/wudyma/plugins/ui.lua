@@ -12,10 +12,19 @@ require("github-theme").setup({
 	},
 })
 
+local pulse_group = vim.api.nvim_create_augroup("WudymaPulse", { clear = true })
 vim.api.nvim_create_autocmd("ColorScheme", {
-	group = vim.api.nvim_create_augroup("WudymaPulse", { clear = true }),
+	group = pulse_group,
 	pattern = "github_dark_default",
 	callback = pulse.apply,
+})
+vim.api.nvim_create_autocmd({ "WinEnter", "WinLeave" }, {
+	group = pulse_group,
+	callback = function(event)
+		if vim.g.colors_name == "github_dark_default" and pulse.in_preview() then
+			pulse.focus_preview(event.event == "WinEnter")
+		end
+	end,
 })
 vim.cmd.colorscheme("github_dark_default")
 
@@ -28,6 +37,10 @@ vim.o.showtabline = 1
 vim.o.tabline = "%!v:lua.require('wudyma.utils.tabline').render()"
 
 require("snacks").setup({
+	styles = {
+		float = { backdrop = false },
+		notification = { wo = { winblend = 0 } },
+	},
 	bigfile = {
 		enabled = true,
 		size = 1536 * 1024,
@@ -44,15 +57,17 @@ require("snacks").setup({
 	scroll = { enabled = false },
 	picker = {
 		enabled = true,
+		prompt = "❯ ",
 		sources = {
 			files = { hidden = true },
 			grep = { hidden = true },
 		},
 		layouts = {
-			default = { layout = { width = 0.9, height = 0.9 } },
+			default = { layout = { width = 0.9, height = 0.9, min_width = 1, backdrop = false } },
+			vertical = { layout = { width = 0.9, height = 0.9, min_width = 1, min_height = 1, backdrop = false } },
 		},
 	},
-	notifier = { enabled = true },
+	notifier = { enabled = true, gap = 1 },
 	statuscolumn = { enabled = true },
 	words = { enabled = true },
 	lazygit = {
@@ -79,6 +94,8 @@ require("snacks").setup({
 })
 
 require("tiny-cmdline").setup({
+	title = { enabled = true },
+	width = { min = 24 },
 	position = {
 		y = "20%",
 	},
@@ -245,6 +262,7 @@ review_layout()
 vim.api.nvim_create_autocmd("VimResized", { callback = review_layout })
 
 vim.diagnostic.config({
+	float = { title = " Diagnostics ", title_pos = "center", header = "", source = "if_many" },
 	underline = true,
 	update_in_insert = false,
 	virtual_text = {

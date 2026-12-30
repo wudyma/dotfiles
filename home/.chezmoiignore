@@ -1,6 +1,6 @@
 {{ range $tool := get . "disabledTools" | default list }}
 {{/* Accept opt-outs from older installations. */}}
-{{ if eq $tool "zed" "rex" }}{{ continue }}{{ end }}
+{{ if eq $tool "zed" "rex" "project-env" }}{{ continue }}{{ end }}
 {{ if not (hasKey $.toolPaths $tool) }}{{ fail (printf "Unknown disabledTools entry %q. See home/.chezmoidata.toml" $tool) }}{{ end }}
 {{ range index $.toolPaths $tool }}
 {{ . }}

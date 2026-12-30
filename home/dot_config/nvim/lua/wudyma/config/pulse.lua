@@ -1,6 +1,19 @@
 local p = require("wudyma.config.palette")
 local M = {}
 
+-- The picker input and list share a frame. Move the accent only when
+-- focus crosses into the preview, not when moving between input and list.
+function M.focus_preview(active)
+	-- FloatBorder is remapped by each window's winhighlight.
+	local strong, quiet = "PulseActiveBorder", "PulseInactiveBorder"
+	vim.api.nvim_set_hl(0, "PulseListBorder", { link = active and quiet or strong })
+	vim.api.nvim_set_hl(0, "PulsePreviewBorder", { link = active and strong or quiet })
+end
+
+function M.in_preview()
+	return vim.bo.filetype == "snacks_picker_preview" or vim.w.oil_preview == true
+end
+
 -- Keep GitHub's plugin support and let the terminal supply the canvas.
 function M.apply()
 	for i, color in ipairs(p.ansi) do
@@ -13,17 +26,32 @@ function M.apply()
 	end
 
 	paint("Normal NormalNC", { fg = p.text })
-	paint("NormalFloat Pmenu BlinkCmpMenu BlinkCmpDoc", { fg = p.text, bg = p.panel })
-	paint("FloatBorder WinSeparator SnacksPickerBorder BlinkCmpDocBorder", { fg = p.edge })
+	-- Let the terminal draw the background. Blending would expose text underneath.
+	paint("NormalFloat", { link = "Normal" })
+	paint("Pmenu BlinkCmpMenu BlinkCmpDoc BlinkCmpSignatureHelp TinyCmdlineNormal", { link = "NormalFloat" })
+	paint("PulseInactiveBorder FloatBorder WinSeparator", { fg = p.edge })
+	paint("SnacksPickerBorder BlinkCmpDocBorder BlinkCmpSignatureHelpBorder", { link = "PulseInactiveBorder" })
 	paint("PulseActiveBorder", { fg = p.line })
+	paint("TinyCmdlineBorder BlinkCmpMenuBorder", { link = "PulseActiveBorder" })
+	paint("SnacksPickerBoxBorder", { link = "PulseListBorder" })
+	paint("SnacksPickerPreviewBorder", { link = "PulsePreviewBorder" })
+	M.focus_preview(M.in_preview())
 	paint("FloatTitle Title Directory", { fg = p.path, bold = true })
+	paint("TinyCmdlineTitle SnacksPickerTitle", { link = "FloatTitle" })
+	for _, level in ipairs({ "Error", "Warn", "Info", "Debug", "Trace" }) do
+		-- Leave severity on the notification icon and title.
+		paint("SnacksNotifierBorder" .. level, { link = "PulseInactiveBorder" })
+	end
+	paint("SnacksPickerInputCursorLine", { link = "NormalFloat" })
 	paint("LineNr FoldColumn", { fg = p.gutter })
 	paint("NonText Whitespace", { fg = p.edge })
 	paint("CursorLine", { bg = p.panel })
 	paint("CursorLineNr", { fg = p.path, bold = true })
 	paint("PulseFocus", { fg = p.signal, bold = true })
+	paint("SnacksPickerPrompt TinyCmdlineSymbol", { link = "PulseFocus" })
 	paint("Cursor lCursor", { fg = p.surface, bg = p.signal })
-	paint("Visual PmenuSel SnacksPickerListCursorLine BlinkCmpMenuSelection", { bg = p.selection })
+	paint("Visual PmenuSel PulseSelection BlinkCmpMenuSelection", { bg = p.selection })
+	paint("SnacksPickerListCursorLine SnacksPickerPreviewCursorLine", { link = "PulseSelection" })
 	paint("Search", { fg = p.path, bg = p.selection })
 	paint("SnacksPickerMatch PmenuMatch", { fg = p.path, bold = true })
 	paint("PmenuMatchSel", { fg = p.signal, bg = p.selection, bold = true })

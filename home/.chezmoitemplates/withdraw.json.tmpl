@@ -28,7 +28,10 @@
 {{- /* Only withdraw unchanged files from the previous shell layout. */ -}}
 {{- $retired := include ".chezmoitemplates/retired-shell-files.json" | fromJson -}}
 {{- if eq .chezmoi.os "windows" -}}
-  {{- $retired = pick $retired ".config/starship/starship.seth.toml" -}}
+  {{- $retired = pick $retired ".config/starship/starship.seth.toml" "Documents/PowerShell/Project.ps1"
+                     ".config/project-env/project.lua" ".config/project-env/shell.lua" -}}
+{{- else -}}
+  {{- $retired = omit $retired "Documents/PowerShell/Project.ps1" -}}
 {{- end -}}
 {{- $targets := dict -}}
 {{- if $roots -}}
@@ -43,8 +46,8 @@
       "--persistent-state" (joinPath .chezmoi.cacheDir "withdraw-preview.boltdb")
       "--override-data" (toJson $data) "dump" "--include=files,symlinks" "--format=json" | fromJson -}}
 {{- end -}}
-{{- range $path, $hash := $retired -}}
-  {{- $_ := set $targets $path (dict "type" "file" "retired" $hash) -}}
+{{- range $path, $versions := $retired -}}
+  {{- $_ := set $targets $path (dict "type" "file" "retired" $versions) -}}
 {{- end -}}
 {{- range $name, $entry := $targets -}}
   {{- $path := replace "\\" "/" $name -}}
@@ -56,7 +59,7 @@
     {{- end -}}
   {{- end -}}
   {{- if hasKey $entry "retired" -}}
-    {{- $root = joinPath ".config" (index (splitList "/" $path) 1) | replace "\\" "/" -}}
+    {{- $root = join "/" (slice (splitList "/" $path) 0 2) -}}
   {{- end -}}
   {{- if not $root }}{{ continue }}{{ end -}}
 
@@ -81,7 +84,7 @@
             (eq (sha256sum $contents) "6dba35293e6393fe3ad4a709b35afb0bd62c2c147707b89720eb0071e2c02237") -}}
       {{- $matches := eq $contents (get $entry "contents") -}}
       {{- if hasKey $entry "retired" -}}
-        {{- $matches = eq (sha256sum $contents) $entry.retired -}}
+        {{- $matches = has (sha256sum $contents) $entry.retired -}}
       {{- else if hasKey $deployed $path -}}
         {{- /* A local edit can happen to match another valid rendering. */ -}}
         {{- $matches = eq (sha256sum $contents) (get $deployed $path) -}}

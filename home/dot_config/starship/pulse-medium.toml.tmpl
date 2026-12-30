@@ -7,7 +7,8 @@
 {{- if ne .chezmoi.os "windows" -}}
   {{- /* Drop the fill too. Rex can reflow a padded 80-column prompt before Fish
         redraws it at the phone's width, leaving the old first line visible. */ -}}
-  {{- $_ := set $pulse "format" (replace "$fill${env_var.PULSE_PROJECT}$python$conda$cmd_duration" "" $pulse.format) -}}
-  {{- $_ := set $pulse "right_format" "${env_var.PULSE_PROJECT}$python$conda$cmd_duration" -}}
+  {{- $right := regexFind "\\$fill.*\\$cmd_duration" $pulse.format -}}
+  {{- $_ := set $pulse "format" (replace $right "" $pulse.format) -}}
+  {{- $_ := set $pulse "right_format" (trimPrefix "$fill" $right) -}}
 {{- end -}}
 {{ $pulse | toToml -}}

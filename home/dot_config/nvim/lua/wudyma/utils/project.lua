@@ -1,7 +1,22 @@
 local M = {}
-local markers = { ".git", "lua", "package.json", "Makefile", "Cargo.toml", "go.mod", "pyproject.toml" }
-local file = vim.fs.joinpath(vim.uv.os_homedir(), ".config/project-env/project.lua")
-local resolver = vim.uv.fs_stat(file) and dofile(file)
+
+-- Only for relative paths in the UI. Each language server defines its own root.
+local markers = {
+	{
+		".git",
+		"Makefile",
+		"lua",
+		"package.json",
+		"bun.lock",
+		"deno.json",
+		"Cargo.toml",
+		"go.mod",
+		"go.work",
+		"pyproject.toml",
+		"uv.lock",
+		".venv",
+	},
+}
 
 function M.normalize(path)
 	return vim.fs.normalize(vim.uv.fs_realpath(path) or path)
@@ -18,96 +33,48 @@ end
 
 function M.root()
 	local dir = directory()
-	-- Called from lualine. Never start a runtime or rescan a workspace on redraw.
+	-- Called from lualine. Never rescan a workspace on redraw.
 	local cached = vim.b.project_root
 	if cached and cached.dir == dir then
 		return cached.root
 	end
-	local root = resolver and resolver.root(dir) or vim.fs.root(dir, markers) or M.cwd()
-	root = M.normalize(root)
+	local root = M.normalize(vim.fs.root(dir, markers) or M.cwd())
 	vim.b.project_root = { dir = dir, root = root }
 	return root
 end
 
-function M.setup()
-	if not resolver then
-		return
-	end
-	-- A single editor can outlive the shell's cwd and serve unrelated projects.
-	resolver.detach()
-	for _, name in ipairs({ "ty", "ruff" }) do
-		local markers_by_server = name == "ty" and { "ty.toml", "setup.py", "setup.cfg", "requirements.txt" }
-			or { "ruff.toml", ".ruff.toml" }
-		vim.list_extend(markers_by_server, { "pyproject.toml", "uv.lock", ".venv", ".git" })
-		vim.lsp.config(name, {
-			root_markers = { markers_by_server },
-			cmd = function(dispatchers, config)
-				local p = resolver.detect(config.root_dir or M.cwd(), "python")
-				local exe = vim.fn.exepath(name)
-				local env = {}
-				if p and p.venv then
-					env.VIRTUAL_ENV = p.venv
-					-- Keep Mason's current ty even if the project pins an early alpha.
-					if name == "ruff" and p.trusted then
-						local local_ruff = vim.fs.joinpath(p.bins[1], vim.fn.has("win32") == 1 and "ruff.exe" or "ruff")
-						if vim.fn.executable(local_ruff) == 1 then
-							exe = local_ruff
-						end
-					end
-				end
-				config.project_exe = exe
-				return vim.lsp.rpc.start({ exe, "server" }, dispatchers, { cwd = config.root_dir, env = env })
-			end,
-		})
-	end
-end
-
-local function dependencies(p)
-	if not p.venv then
-		return "missing .venv or interpreter"
-	end
-	local site = vim.fs.joinpath(p.venv, "Lib/site-packages")
-	if vim.fn.has("win32") == 0 then
-		site = vim.fs.joinpath(p.venv, "lib/python" .. (p.version or "") .. "/site-packages")
-	end
-	if vim.fn.isdirectory(site) == 1 then
-		for entry in vim.fs.dir(site) do
-			if entry:match("%.dist%-info$") then
-				return "installed packages found"
-			end
-		end
-	end
-	return "no installed packages found"
+-- Report files on disk without selecting an interpreter or starting a server.
+local function local_file(relative)
+	local dir = directory()
+	local repo = vim.fs.root(dir, ".git")
+	return vim.fs.find(relative, {
+		path = dir,
+		upward = true,
+		stop = vim.fs.dirname(repo or M.root()),
+		type = "file",
+		follow = true,
+	})[1] or "not found"
 end
 
 function M.info()
-	local lines = {}
-	local dir = directory()
-	local p = resolver and (resolver.detect(dir, vim.bo.filetype) or resolver.detect(dir))
-	if p then
-		table.insert(lines, p.label .. (p.manager and p.manager ~= p.kind and " · " .. p.manager or ""))
-		table.insert(lines, "Project: " .. p.root .. " (" .. p.marker .. ")")
-		table.insert(lines, "Shell tools: " .. (p.trusted and "trusted" or "not trusted") .. " · " .. p.repo)
-		if p.kind == "py" then
-			table.insert(lines, "Python: " .. (p.python or "no project interpreter"))
-			table.insert(lines, "Packages: " .. dependencies(p))
-		elseif p.kind == "node" or p.kind == "bun" then
-			table.insert(lines, "Workspace: " .. (p.workspace or p.root))
-			table.insert(lines, "Modules: " .. (p.modules or "missing node_modules"))
-			table.insert(lines, "TypeScript SDK: " .. (p.tsdk or "no local SDK"))
+	local lines = { "Root: " .. M.root() }
+	local ft = vim.bo.filetype
+	if ft == "python" then
+		local python = vim.fn.has("win32") == 1 and "Scripts/python.exe" or "bin/python"
+		table.insert(lines, "Local .venv: " .. local_file(".venv/" .. python))
+		if vim.env.VIRTUAL_ENV then
+			table.insert(lines, "VIRTUAL_ENV: " .. vim.env.VIRTUAL_ENV)
 		end
-	else
-		table.insert(lines, "Root: " .. M.root())
+	elseif ft:match("^typescript") or ft:match("^javascript") then
+		table.insert(lines, "Local TypeScript SDK: " .. local_file("node_modules/typescript/lib/tsserver.js"))
 	end
+
 	local clients = vim.lsp.get_clients({ bufnr = 0 })
 	if #clients == 0 then
 		table.insert(lines, "No attached language servers")
 	end
-	for _, c in ipairs(clients) do
-		table.insert(lines, c.name .. " @ " .. (c.root_dir or "single file"))
-		if c.config.project_exe then
-			table.insert(lines, "  " .. c.config.project_exe)
-		end
+	for _, client in ipairs(clients) do
+		table.insert(lines, client.name .. " @ " .. (client.root_dir or "single file"))
 	end
 	vim.notify(table.concat(lines, "\n"))
 end

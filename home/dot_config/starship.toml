@@ -7,7 +7,9 @@ add_newline = false
 format = """
 ${env_var.PULSE_GAP}${env_var.PULSE_HOST}($username$hostname )\
 $directory$git_branch$git_commit$git_state$git_status\
-$fill${env_var.PULSE_PROJECT}$python$conda$cmd_duration$status\
+$fill$python${custom.py_version}${custom.py_version_windows}$conda$bun$deno$nodejs$rust$golang$zig$java$dotnet\
+$ruby$php$swift$elixir$dart$julia$lua$cpp\
+$cmd_duration$status\
 $line_break[╰](line)$character"""
 continuation_prompt = '[│](line)  '
 
@@ -101,20 +103,120 @@ diverged = ' ↑${ahead_count}↓${behind_count}'
 [fill]
 symbol = ' '
 
-[env_var.PULSE_PROJECT]
-format = '[  $env_value](muted)'
-
+# Keep Starship's project and active environment detection. Its $version
+# would query the Python on PATH, which can differ from the uv environment.
 [python]
-# Only render manually activated environments when the project chip is absent.
-detect_extensions = []
-detect_files = []
-detect_folders = []
-detect_env_vars = ['!PULSE_PROJECT', 'VIRTUAL_ENV']
-format = '([  $virtualenv](muted))'
+detect_files = ['pyproject.toml', 'uv.lock', 'ty.toml', 'requirements.txt', 'setup.py', 'Pipfile', '.python-version', 'tox.ini']
+detect_folders = ['.venv']
+format = '[  py( $virtualenv)](muted)'
+
+# Read only the project's environment metadata or explicit pin. Never run
+# Python, activate an environment or resolve dependencies from the prompt.
+[custom.py_version]
+os = 'unix'
+detect_folders = ['.venv']
+detect_files = ['.python-version']
+format = '([ $output](muted))'
+shell = ['sh']
+command = '''
+set --
+for file in .venv/pyvenv.cfg .python-version; do
+    if [ -f "$file" ] && [ -r "$file" ]; then set -- "$@" "$file"; fi
+done
+[ "$#" -gt 0 ] || exit 0
+exec awk '
+    FILENAME == ".venv/pyvenv.cfg" && !sub(/^[ \t]*version(_info)?[ \t]*=[ \t]*/, "") { next }
+    { sub(/^[ \t]*(cpython-)?/, "") }
+    /^[0-9]+\.[0-9]+(\.[0-9]+)?t?[[:space:]]*$/ {
+        match($0, /^[0-9]+\.[0-9]+/)
+        print substr($0, 1, RLENGTH)
+        exit
+    }
+' "$@"
+'''
+
+[custom.py_version_windows]
+os = 'windows'
+detect_folders = ['.venv']
+detect_files = ['.python-version']
+format = '([ $output](muted))'
+shell = ['pwsh', '-NoLogo', '-NoProfile', '-NonInteractive', '-Command']
+use_stdin = false
+command = '''
+foreach ($file in '.venv/pyvenv.cfg', '.python-version') {
+    if (![IO.File]::Exists($file)) { continue }
+    $prefix = if ($file -eq '.python-version') { '(?:cpython-)?' } else { 'version(?:_info)?\s*=\s*' }
+    foreach ($line in [IO.File]::ReadLines($file)) {
+        if ($line -match ('^\s*' + $prefix + '(\d+\.\d+)(?:\.\d+)?t?\s*$')) { $Matches[1]; return }
+    }
+}
+'''
 
 [conda]
 format = '[  $environment](muted)'
 ignore_base = true
+
+[bun]
+format = '[  bun( $version)](muted)'
+version_format = '${major}.${minor}'
+
+[deno]
+format = '[  deno( $version)](muted)'
+version_format = '${major}.${minor}'
+detect_files = ['deno.json', 'deno.jsonc', 'deno.lock', '!bun.lock', '!bun.lockb', '!bunfig.toml']
+
+[nodejs]
+# Starship excludes Bun and Deno projects from Node.js detection.
+format = '[  node( $version)](muted)'
+version_format = '${major}.${minor}'
+
+[rust]
+format = '[  rust](muted)'
+detect_files = ['Cargo.toml', 'rust-toolchain.toml', 'rust-toolchain']
+
+[golang]
+format = '[  go](muted)'
+
+[zig]
+format = '[  zig](muted)'
+detect_files = ['build.zig']
+
+[java]
+format = '[  jvm](muted)'
+detect_files = ['pom.xml', 'build.gradle', 'build.gradle.kts', 'settings.gradle.kts', 'build.sbt', '.java-version']
+
+[dotnet]
+format = '[  .NET](muted)'
+detect_extensions = ['csproj', 'fsproj', 'sln', 'slnx']
+
+[ruby]
+format = '[  ruby](muted)'
+
+[php]
+format = '[  php](muted)'
+
+[swift]
+format = '[  swift](muted)'
+
+[elixir]
+format = '[  elixir](muted)'
+
+[dart]
+format = '[  dart](muted)'
+
+[julia]
+format = '[  julia](muted)'
+
+[lua]
+format = '[  lua](muted)'
+detect_files = ['.luarc.json', '.luarc.jsonc', '.lua-version']
+detect_extensions = ['lua', 'rockspec']
+detect_folders = []
+
+[cpp]
+disabled = false
+format = '[  c/c++](muted)'
+detect_files = ['CMakeLists.txt', 'meson.build', 'compile_commands.json']
 
 [cmd_duration]
 min_time = 5000

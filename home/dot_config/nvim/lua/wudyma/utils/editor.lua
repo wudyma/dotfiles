@@ -26,8 +26,8 @@ function M.open_package_json()
 	local height = math.floor(vim.o.lines * 0.8)
 
 	-- Center the window
-	local col = math.floor((vim.o.columns - width) / 2)
-	local row = math.floor((vim.o.lines - height) / 2)
+	local col = math.max(0, math.floor((vim.o.columns - width - 2) / 2))
+	local row = math.max(0, math.floor((vim.o.lines - height - 2) / 2))
 
 	-- Create buffer and load file
 	local buf = vim.fn.bufadd(package_json)
@@ -48,6 +48,7 @@ function M.open_package_json()
 
 	-- Set window options
 	vim.wo[win].winblend = 0
+	vim.wo[win].winhighlight = "FloatBorder:PulseActiveBorder,CursorLine:PulseSelection"
 	vim.wo[win].cursorline = true
 
 	-- Close on q or <Esc>

@@ -1,12 +1,53 @@
 {
-  ".config/fish/functions/gccd.fish": "018edc91751f32482e89c21623e430287765a1b777322d2d291c970ac8fcfa53",
-  ".config/fish/functions/web_search.fish": "a1b4a225eb08a602f96936d6909b95a952df4949ca10ac76feddc919d83bf44c",
-  ".config/fish/git-shortcuts.fish": "fb95dd3e61dac3d76b290961cfb99de8a02752754eb091394d59adbd697bcf88",
-  ".config/fish/vendor/bass/LICENSE": "b21b0ba248167b3b5c3019bba3596faef18964bfee7a232a27bc6079859fcd2b",
-  ".config/fish/vendor/bass/README.md": "4b62a407c60a3c0988ba48280af90605b1152c9931a4924b998d952eff35ee01",
-  ".config/fish/vendor/bass/functions/__bass.py": "3f6d3495772e0ec52e15924cd9bb4c3eec87ef13e45ef2272a7aa2e4797bc9cc",
-  ".config/fish/vendor/bass/functions/bass.fish": "d57689dba98e3228049618f352426aa59fd018f70697ab400639ef78b0eadef4",
-  ".config/fish/vendor/manifest.json": "dab0018ea6d413f8b56df92c613282296a43b085d11d39c179563f8c0e591833",
-  ".config/fish/vendor/fzf/README.md": "35baa79721eaec4df90ef719001ba02ce55a91815789394d462d12d2e4b20fc0",
-  ".config/starship/starship.seth.toml": "4349e6e30eea2b653817e9368db23e719a7de2866832488a8f2e470edfb3946b"
+  ".config/fish/functions/gccd.fish": [
+    "018edc91751f32482e89c21623e430287765a1b777322d2d291c970ac8fcfa53"
+  ],
+  ".config/fish/functions/web_search.fish": [
+    "a1b4a225eb08a602f96936d6909b95a952df4949ca10ac76feddc919d83bf44c"
+  ],
+  ".config/fish/git-shortcuts.fish": [
+    "fb95dd3e61dac3d76b290961cfb99de8a02752754eb091394d59adbd697bcf88"
+  ],
+  ".config/fish/project.fish": [
+    "0c241414ad0fdd5bd9d4fe18bdd72b1879fbe27774b6da7dca510c0571dfd44d",
+    "3b5ea26d46f8281db42cbe216c4be7e799d8c3eee1fd60667f56a1a0ab1505fb"
+  ],
+  ".config/fish/vendor/bass/LICENSE": [
+    "b21b0ba248167b3b5c3019bba3596faef18964bfee7a232a27bc6079859fcd2b"
+  ],
+  ".config/fish/vendor/bass/README.md": [
+    "4b62a407c60a3c0988ba48280af90605b1152c9931a4924b998d952eff35ee01"
+  ],
+  ".config/fish/vendor/bass/functions/__bass.py": [
+    "3f6d3495772e0ec52e15924cd9bb4c3eec87ef13e45ef2272a7aa2e4797bc9cc"
+  ],
+  ".config/fish/vendor/bass/functions/bass.fish": [
+    "d57689dba98e3228049618f352426aa59fd018f70697ab400639ef78b0eadef4"
+  ],
+  ".config/fish/vendor/fzf/README.md": [
+    "35baa79721eaec4df90ef719001ba02ce55a91815789394d462d12d2e4b20fc0"
+  ],
+  ".config/fish/vendor/manifest.json": [
+    "dab0018ea6d413f8b56df92c613282296a43b085d11d39c179563f8c0e591833"
+  ],
+  ".config/project-env/project.lua": [
+    "c0f6130c2d81579c3b9b855739d8025b251ce03023c389471437a4a36e53ebcc",
+    "d5997fac3d48fe15fd75f1c1f5f63a837504a9d51b8297616bfbe7bede809495"
+  ],
+  ".config/project-env/shell.lua": [
+    "cfdbb9c9a8f5481ef9c781db8f186c8ad9831dee303ea357896f6e8b0f81977e",
+    "eca6de19ec45bd63b400863d72eab051c744ac596b9460ed660bbd5893d4c1b9"
+  ],
+  ".config/starship/starship.seth.toml": [
+    "4349e6e30eea2b653817e9368db23e719a7de2866832488a8f2e470edfb3946b"
+  ],
+  ".config/zsh/project.zsh": [
+    "4c9701eb31e24d72b1ff2646ccb53a1deee5a58fb5c3567f89f08b306953e159",
+    "b99bea3672caaade9952c168fb4ed444bc34feebf26879943cf534e368429ba9"
+  ],
+  "Documents/PowerShell/Project.ps1": [
+    "3284e7da9f69beb90551495b484e6a136212faee10fc45ffe3cbe35bbcc2dffe",
+    "ceef2a08f896ab182007b3bdee3d47f1e48611603b0222da36ad31ed008d4b4b",
+    "8244aefb7435d9f3b13844dd0c94d2d88aa9887ffb10615bb6343bbc3298dca6"
+  ]
 }

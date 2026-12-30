@@ -42,6 +42,15 @@ end
 test -f "$config_dir/fzf.fish"; and source "$config_dir/fzf.fish"
 status is-interactive; or return
 
+# Rex can leave a block cursor after a TUI resets its cursor style (CSI 0 q).
+# Fish restores the bar after the command, without switching to vi bindings.
+if isatty stdout; and test "$TERM_PROGRAM" = rex -o -n "$REX_BLOCK" -o "$TERM" = xterm-rex
+    if not functions -q fish_vi_cursor_handle
+        set -q fish_cursor_default; or set -g fish_cursor_default line blink
+        fish_vi_cursor
+    end
+end
+
 function cm --wraps chezmoi
     if test "$argv[1]" = tools
         switch "$argv[2..-1]"
@@ -83,6 +92,3 @@ end
 
 test -f "$config_dir/zoxide.fish"; and source "$config_dir/zoxide.fish"
 source "$config_dir/integrations.fish"
-if test -f "$config_dir/project.fish"; and test -f "$HOME/.config/project-env/shell.lua"
-    source "$config_dir/project.fish"
-end

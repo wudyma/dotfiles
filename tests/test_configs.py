@@ -112,7 +112,9 @@ class ConfigTests(unittest.TestCase):
                 layout = tomllib.loads(config.read_text(encoding='utf-8'))
                 self.assertEqual(layout['palettes'], base['palettes'])
                 self.assertEqual('$cmd_duration' in layout['format'], name == 'pulse-medium')
-                self.assertIn('${env_var.PULSE_PROJECT}$python$conda', layout['format'])
+                modules = base['format'].split('$fill')[1].split('$cmd_duration')[0]
+                self.assertIn(modules, layout['format'])
+                self.assertIn('custom.py_version_windows', modules)
                 self.assertNotIn('right_format', layout)
                 if name.startswith('pulse-medium'):
                     self.assertIn('$fill', layout['format'])
@@ -125,7 +127,7 @@ class ConfigTests(unittest.TestCase):
 
             integrations = home / 'Documents/PowerShell/Integrations.ps1'
             self.assertIn('$dotfilesDisabled = @(\n)', integrations.read_text())
-            off = ['eza', 'git', 'starship', 'nvim', 'claude', 'bat', 'fzf', 'zoxide', 'project-env']
+            off = ['eza', 'git', 'starship', 'nvim', 'claude', 'bat', 'fzf', 'zoxide']
             chezmoi('apply', '--include=dirs,files', disabled=off)
             self.assertCountEqual(re.findall(r"^    '([^']+)'$", integrations.read_text(), re.M), off)
             # Reconstruct the JSON written by cmd. A bare "echo" would append
@@ -229,7 +231,7 @@ class ConfigTests(unittest.TestCase):
                        XDG_DATA_HOME=str(root / 'share'))
             subprocess.run(['chezmoi', '--source', str(REPO), '--no-tty', 'apply', '--include=dirs,files',
                             str(config / 'nvim')], cwd=root, env=env, check=True)
-            for script in ('pulse.lua', 'nvim-context.lua'):
+            for script in ('pulse.lua', 'nvim-context.lua', 'nvim-floats.lua'):
                 subprocess.run(['nvim', '--headless', '-u', 'NONE', '-i', 'NONE', '-n', '-l',
                                 str(REPO / 'tests' / script)], env=env, cwd=root, check=True, timeout=10)
             # Use installed parser binaries when available, keeping config and state isolated.
@@ -361,13 +363,24 @@ class ConfigTests(unittest.TestCase):
             self.assertTrue(left.startswith('\n◆ ' + host), left)
             self.assertIn('py312  12s  ×1\n╰❯ ', left)
             self.assertEqual(history, host + ' ~ › ')
-            env['PULSE_PROJECT'] = 'py 3.13'
+            workspace = root / 'workspace'
+            workspace.mkdir()
+            (workspace / 'package.json').write_text('{}')
+            (workspace / 'bun.lock').touch()
+            examples = workspace / 'examples'
+            examples.mkdir()
+            (examples / '.python-version').write_text('3.13.4\n')
             for width in (60, 80, 110):
-                left, right, _ = render('ls', cols=width)
+                left, right, _ = render('ls', cols=width, cwd=workspace)
+                self.assertEqual((left + right).count('  bun'), 1)
+                self.assertNotIn('  node', left + right)
+                self.assertEqual((left + right).count('py312'), 1)
+                self.assertEqual('  bun' in right, width < 100)
+                del env['VIRTUAL_ENV']
+                left, right, _ = render('ls', cols=width, cwd=examples)
                 self.assertEqual((left + right).count('py 3.13'), 1)
-                self.assertNotIn('py312', left + right)
                 self.assertEqual('py 3.13' in right, width < 100)
-            del env['PULSE_PROJECT']
+                env['VIRTUAL_ENV'] = '/example/py312'
             env.update(TERM_PROGRAM='', REX_BLOCK='test')
             self.assertTrue(render('codex')[0].startswith('◆ ' + host))
             env.update(TERM_PROGRAM='rex', REX_BLOCK='')

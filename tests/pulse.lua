@@ -5,6 +5,8 @@ local p = require("wudyma.config.palette")
 -- Reproduce the upstream class link and a filetype-specific fallback on theme reload.
 vim.api.nvim_set_hl(0, "@lsp.type.class", { link = "@function" })
 vim.api.nvim_set_hl(0, "@variable.member.python", { fg = p.text })
+vim.api.nvim_set_hl(0, "NormalFloat", { bg = p.panel })
+vim.api.nvim_set_hl(0, "BlinkCmpMenu", { bg = p.panel })
 pulse.apply()
 local function color(group, key)
 	return string.format("#%06X", vim.api.nvim_get_hl(0, { name = group, link = false })[key])
@@ -61,6 +63,41 @@ assert(vim.api.nvim_get_hl(0, { name = "@lsp.typemod.string.documentation", link
 assert(p.module ~= p.secondary and p.module ~= p.member and p.module ~= p.text)
 assert(color("DiagnosticVirtualTextError", "fg") == p.alert)
 assert(color("Visual", "bg") == p.selection)
+for _, group in ipairs({
+	"Normal",
+	"NormalFloat",
+	"FloatBorder",
+	"Pmenu",
+	"BlinkCmpMenu",
+	"BlinkCmpDoc",
+	"BlinkCmpSignatureHelp",
+	"TinyCmdlineNormal",
+	"SnacksPickerInputCursorLine",
+	"SnacksPickerBoxBorder",
+	"SnacksPickerPreviewBorder",
+}) do
+	assert(not vim.api.nvim_get_hl(0, { name = group, link = false }).bg, group)
+end
+for _, group in ipairs({
+	"PulseSelection",
+	"PmenuSel",
+	"BlinkCmpMenuSelection",
+	"SnacksPickerListCursorLine",
+	"SnacksPickerPreviewCursorLine",
+}) do
+	assert(color(group, "bg") == p.selection, group)
+end
+assert(color("TinyCmdlineTitle", "fg") == p.path)
+assert(color("TinyCmdlineBorder", "fg") == p.line)
+assert(color("BlinkCmpMenuBorder", "fg") == p.line)
+assert(color("BlinkCmpDocBorder", "fg") == p.edge)
+assert(color("SnacksNotifierBorderWarn", "fg") == p.edge)
+for _, preview in ipairs({ false, true, false }) do
+	pulse.focus_preview(preview)
+	assert(color("SnacksPickerBoxBorder", "fg") == (preview and p.edge or p.line))
+	assert(color("SnacksPickerPreviewBorder", "fg") == (preview and p.line or p.edge))
+	assert(color("FloatBorder", "fg") == p.edge)
+end
 assert(color("@function.call", "fg") == p.blue)
 assert(color("CursorLineNr", "fg") == p.path)
 assert(color("DiffAdd", "bg") == p.plus)

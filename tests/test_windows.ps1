@@ -294,40 +294,6 @@ $dotfilesDisabled = @('git','bat','eza','nvim','claude','starship')
         Assert ($bindings['Ctrl+t'] -eq 'SwapCharacters') 'lost Ctrl+t fallback'
         Assert ($bindings['Ctrl+r'] -eq 'ReverseSearchHistory') 'lost Ctrl+r fallback'
     }
-    & {
-        $env:USERPROFILE = $originalUserProfile
-        $script:ProjectCalls = 0
-        function nvim { $script:ProjectCalls++; $global:LASTEXITCODE = 0 }
-        $before = $ExecutionContext.InvokeCommand.LocationChangedAction
-        $originalLocation = $PWD
-        $savedEnv = @($env:DOT_PROJECT_PATH, $env:DOT_PROJECT_VENV, $env:PULSE_PROJECT, $env:PATH, $env:VIRTUAL_ENV)
-        try {
-            Set-Location -LiteralPath $HOME
-            $env:DOT_PROJECT_PATH = $env:DOT_PROJECT_VENV = $env:PULSE_PROJECT = $null
-            . (Join-Path $profileDir 'Project.ps1')
-            Assert ($script:ProjectCalls -eq 0) 'started Neovim in clean HOME'
-            project-env trust
-            $env:PULSE_PROJECT = 'py'
-            project-env
-            Assert ($script:ProjectCalls -eq 2) 'skipped explicit action or inherited environment'
-            $script:projectNvim = { $global:LASTEXITCODE = 1 }
-            $env:DOT_PROJECT_PATH = Join-Path $testRoot 'project bin'
-            $env:PATH = $env:DOT_PROJECT_PATH + [IO.Path]::PathSeparator + $savedEnv[3]
-            $env:DOT_PROJECT_VENV = 'project'
-            $env:VIRTUAL_ENV = 'manual'
-            $env:PULSE_PROJECT = 'py'
-            $failed = $false
-            try { project-env untrust } catch { $failed = $true }
-            Assert ($failed -and !$env:DOT_PROJECT_PATH -and !$env:PULSE_PROJECT -and
-                    $env:PATH -ceq $savedEnv[3] -and $env:VIRTUAL_ENV -eq 'manual') 'failed refresh leaked project state'
-        } finally {
-            $ExecutionContext.InvokeCommand.LocationChangedAction = $before
-            Remove-Variable DotfilesProjectHook -Scope Global -ErrorAction Ignore
-            Set-Location -LiteralPath $originalLocation
-            $env:DOT_PROJECT_PATH, $env:DOT_PROJECT_VENV, $env:PULSE_PROJECT, $env:PATH, $env:VIRTUAL_ENV = $savedEnv
-            $env:USERPROFILE = Join-Path $testRoot 'fresh profile'
-        }
-    }
     # The profile skips -File and non-interactive AI commands. Exercise the
     # interactive startup path twice with an existing location listener.
     $env:DOTFILES_TEST_PROFILE = Join-Path $profileDir 'Microsoft.PowerShell_profile.ps1'
@@ -336,6 +302,7 @@ try {
     $ErrorActionPreference = 'Stop'
     function Get-Module {}
     function starship { '$null = 0' }
+    function nvim { throw 'Invoked Neovim during startup or directory change' }
     function zoxide {
         if ($args[0] -eq 'init') { return '$null = 0' }
         if ($args[0] -eq 'add') {
@@ -348,7 +315,10 @@ try {
     . $env:DOTFILES_TEST_PROFILE
     . $env:DOTFILES_TEST_PROFILE
     $global:LASTEXITCODE = 13
+    $pathBefore = $env:PATH
+    $venvBefore = $env:VIRTUAL_ENV
     Set-Location -LiteralPath $env:USERPROFILE
+    if ($pathBefore -cne $env:PATH -or $venvBefore -cne $env:VIRTUAL_ENV) { throw 'Directory change altered project environment' }
     if ($LASTEXITCODE -ne 13 -or $OtherCalls -ne 1 -or $Recorded.Count -ne 1 -or
         $Recorded[0] -ne $PWD.ProviderPath) { throw 'Location hook lost state or ran twice' }
     exit 0

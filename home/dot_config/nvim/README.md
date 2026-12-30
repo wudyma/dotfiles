@@ -31,6 +31,10 @@
 | 切回 Pulse | `:colorscheme github_dark_default` |
 | 更改下次启动的主题 | 修改 [plugins/ui.lua](lua/wudyma/plugins/ui.lua) 中的 `vim.cmd.colorscheme(...)` |
 
+普通浮窗、文件预览、补全和通知沿用 Rex 的背景与透明度。`winblend` 保持为 0，避免下层代码透出。圆角边框使用蓝灰色，当前操作区的边框更亮。浅蓝标题标明内容，深蓝底色标记选中行。
+
+`sf` 和 `;f` 在 120 列及以上左右排列目录或列表与预览，较窄时把预览放在下方。打开 `sf` 时若不足 72 列，Oil 只显示图标和文件名。切回宽窗口后重新打开 `sf`，即可恢复权限、大小和修改时间。
+
 Tree-sitter 提供基础高亮。语言服务返回语义标记后，Pulse 按符号在代码中的作用着色。类、接口和结构体用浅青色，函数和方法用蓝色，参数与装饰器用淡紫色，字段用浅蓝灰，模块和导入路径用冰青绿，只读变量和枚举成员用暖杏色。`self`、`cls`、`this` 等指代当前对象或类的名称用灰蓝斜体。
 
 例如 `import jax.numpy as jnp` 中的模块名和别名都用冰青绿。对于 `from pkg import name` 这类导入，已识别的类和函数保留各自的颜色。缺少类型信息的小写导入名用中性灰蓝。未使用的导入会随诊断提示淡化。文档字符串用灰蓝斜体，普通字符串用薄荷绿，正则表达式用浅青色，转义符用暖杏色。
@@ -81,11 +85,11 @@ Incline 仅标注分屏中的非活动窗口。Snacks 提供搜索和通知，�
 
 ## 语言服务、补全与格式化
 
-打开文件后用 `:ProjectInfo` 查看项目根目录、Python 解释器、依赖状态、TypeScript SDK 和已连接的语言服务。切换项目时按文件路径重新定位，启动 Neovim 时由 Shell 自动加入的工具路径不会传给其他项目。
+打开文件后用 `:ProjectInfo` 查看当前文件的项目目录、磁盘上的本地工具，以及已连接的语言服务和各自的工作区。这个命令只读取信息。切换文件不会修改 Neovim 进程的 `PATH` 或 `VIRTUAL_ENV`。
 
-- Python 使用项目的 `.venv`。ty 使用 Mason 版本，避免项目锁定的早期版本影响编辑器。运行过 `project-env trust` 的仓库优先使用项目里的 Ruff，缺失时回退到 Mason。若虚拟环境为空，在可信的 uv 项目中运行 `uv sync`，然后重启语言服务。
-- TypeScript 使用 vtsls 的工作区 SDK 识别。Bun 工作区内的子包可以共享根目录的 TypeScript。进入嵌套 Python 项目时，Python 语言服务独立选择环境。
-- 在 `~/.config/project-env/project.lua` 对应的 dotfiles 源文件中扩展语言规则。识别项目不会自动安装或启用新的语言服务器。
+- Python 项目先在可信的仓库里运行 `uv sync`。ty 自动查找项目的 `.venv`。手动激活的环境可能优先，跨项目编辑时建议从干净的终端启动 Neovim。ty 和 Ruff 由 Mason 提供，分别读取项目配置。
+- TypeScript 项目使用 `bun install` 准备依赖。vtsls 自动选择工作区的 TypeScript SDK，子包可以共享仓库根目录的版本。嵌套 Python 项目由 ty 和 Ruff 独立识别。
+- 新语言沿用 nvim-lspconfig 的默认工作区规则。需要调整时，在 `after/lsp/<服务器名>.lua` 中覆盖该服务的配置。Starship 提示符的语言标记独立于编辑器。
 
 | 文件或工具 | 当前行为 |
 | --- | --- |
