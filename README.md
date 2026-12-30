@@ -503,11 +503,17 @@ The fzf defaults respect local `FZF_DEFAULT_OPTS`, `FZF_DEFAULT_OPTS_FILE` and
 | Windows Terminal | Reopen after applying. The Windows Terminal fallback retains its old schemes. |
 | Codex | Run `/theme` and choose Pulse for fenced code and diffs. |
 | Claude Code | macOS and Linux select Pulse in `settings.json`. On Windows, choose Pulse in `/theme` or use the settings below. |
+| Pi | Open `/settings` and choose **Pulse** under **Theme**. Try it for one session with `pi --use-theme Pulse`. |
 
-Rex client preferences, the Codex theme selection and login data stay local.
-The `codex` group only ships a theme. If you use a custom AI config
-directory, copy the theme to its `themes` subdirectory. Before opting out,
-select a built-in theme in the client.
+The `codex` and `pi` groups each ship only a theme. Rex preferences, theme
+selections in Codex and Pi, and login data stay local. If you use a custom
+agent directory, copy the corresponding theme to its `themes` subdirectory.
+Before opting out, select a built-in theme in the client.
+
+Pi reads its [native theme](home/private_dot_pi/agent/themes/Pulse.json.tmpl)
+from `~/.pi/agent/themes/Pulse.json`. It uses the Pulse palette for the editor,
+Markdown, code, tool output, diffs and HTML exports. Pi saves your selection
+in `~/.pi/agent/settings.json` alongside your local model preferences.
 
 Claude Code's [status line](home/private_dot_claude/statusline.jq.tmpl) uses
 the Pulse palette and the same field order as the local Codex footer. It

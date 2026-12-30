@@ -187,6 +187,7 @@ class InstallerTests(unittest.TestCase):
             if name in ("fzf", "zoxide"):
                 self.assertNotIn(".config/zsh", paths)
         self.assertIn(["ghq", "enabled", ".config/ghq"], rows)
+        self.assertIn(["pi", "enabled", ".pi"], rows)
         self.assertNotIn("zed", output)  # old disabledTools entries still work
         self.assertNotIn("rex", tools)
         self.assertNotIn("project-env", output)
@@ -232,12 +233,18 @@ class InstallerTests(unittest.TestCase):
         def read(name):
             return (self.user_dir / name).read_text()
 
-        paths = [".gitconfig.delta", ".config/fish/vendor/fzf", ".config/fish/fzf.fish", ".config/ghq/pick",
+        paths = [".gitconfig.delta", ".pi/agent/themes/Pulse.json",
+                 ".config/fish/vendor/fzf", ".config/fish/fzf.fish", ".config/ghq/pick",
                  ".config/fish/zoxide.fish", ".config/zsh/fzf.zsh", ".config/zsh/zoxide.zsh",
                  ".local/bin/preview", ".local/bin/pls", ".local/bin/ropen", ".agents/skills/remote-preview"]
+        pi_settings = self.user_dir / ".pi/agent/settings.json"
+        pi_settings.parent.mkdir(parents=True)
+        local = '{"theme":"system","defaultModel":"local-model"}\n'
+        pi_settings.write_text(local)
         apply([])
         self.assertTrue(all((self.user_dir / p).exists() for p in paths))
-        apply(["delta", "fzf", "zoxide", "remote-preview", "ropen"])
+        apply(["delta", "fzf", "zoxide", "remote-preview", "ropen", "pi"])
+        self.assertEqual(pi_settings.read_text(), local)
         self.assertFalse((self.user_dir / ".config/fish/vendor").exists())
         for path in paths:
             self.assertFalse((self.user_dir / path).exists(), path)
@@ -259,6 +266,7 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(yazi["open"]["prepend_rules"][0]["use"], [opener, "open"])
         apply([])
         self.assertTrue(all((self.user_dir / p).exists() for p in paths))
+        self.assertEqual(pi_settings.read_text(), local)
 
     @unittest.skipUnless(sys.platform == "linux" and shutil.which("chezmoi"), "Linux and chezmoi only")
     def test_sequential_withdrawal_uses_last_verified_content(self):

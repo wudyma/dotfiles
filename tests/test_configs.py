@@ -97,6 +97,21 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual(claude['diffAdded'], '#11251F')
             self.assertEqual(claude['diffRemoved'], '#281B24')
             self.assertEqual(claude['permission'], palette['warm'])
+            pi = json.loads((home / '.pi/agent/themes/Pulse.json').read_text())
+            self.assertEqual((pi['name'], pi['appearance']), ('Pulse', 'dark'))
+            self.assertEqual(pi['vars'], palette)
+            colors = {key: palette[value] for key, value in pi['colors'].items()}
+            self.assertEqual(colors['accent'], claude['claude'])
+            self.assertEqual(colors['userMessageBg'], claude['userMessageBackground'])
+            self.assertEqual(colors['toolSuccessBg'], claude['diffAdded'])
+            self.assertEqual(colors['toolErrorBg'], claude['diffRemoved'])
+            self.assertEqual(colors['mdCode'], palette['added'])
+            self.assertEqual(colors['syntaxKeyword'], palette['branch'])
+            self.assertEqual(colors['syntaxFunction'], palette['blue'])
+            self.assertEqual(colors['syntaxNumber'], palette['warm'])
+            self.assertEqual({k: palette[v] for k, v in pi['export'].items()},
+                             {'pageBg': palette['surface'], 'cardBg': palette['panel'], 'infoBg': palette['chip']})
+            self.assertFalse((home / '.pi/agent/settings.json').exists())
             self.assertEqual(yazi['indicator']['current']['bg'], palette['selection'])
             self.assertEqual(yazi['mode']['normal_main']['fg'], palette['signal'])
             tabs = yazi['tabs']
@@ -122,8 +137,8 @@ class ConfigTests(unittest.TestCase):
                     self.assertEqual(layout['directory']['truncation_symbol'], '')
                     self.assertEqual(layout['git_branch']['truncation_length'], 12)
                     self.assertEqual(layout['git_branch']['format'], base['git_branch']['format'])
-            managed = chezmoi('managed', disabled=['powershell', 'starship', 'windows-terminal', 'codex'])
-            for name in ('Pulse.ps1', 'pulse-medium', 'pulse-session.toml', 'WindowsTerminal_', '.codex'):
+            managed = chezmoi('managed', disabled=['powershell', 'starship', 'windows-terminal', 'codex', 'pi'])
+            for name in ('Pulse.ps1', 'pulse-medium', 'pulse-session.toml', 'WindowsTerminal_', '.codex', '.pi/agent'):
                 self.assertNotIn(name, managed)
 
             integrations = home / 'Documents/PowerShell/Integrations.ps1'
