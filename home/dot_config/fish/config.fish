@@ -42,6 +42,11 @@ end
 test -f "$config_dir/fzf.fish"; and source "$config_dir/fzf.fish"
 status is-interactive; or return
 
+# SSH can forward Rex's TERM without COLORTERM. bat would quantize Pulse to 256 colors.
+if test "$TERM" = xterm-rex; and not set -q COLORTERM
+    set -gx COLORTERM truecolor
+end
+
 # Rex can leave a block cursor after a TUI resets its cursor style (CSI 0 q).
 # Fish restores the bar after the command, without switching to vi bindings.
 if isatty stdout; and test "$TERM_PROGRAM" = rex -o -n "$REX_BLOCK" -o "$TERM" = xterm-rex

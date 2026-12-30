@@ -11,11 +11,13 @@
       <dict>
         <key>background</key><string>{{ $p.surface }}</string>
         <key>foreground</key><string>{{ $p.text }}</string>
+        <key>gutterForeground</key><string>{{ $p.gutter }}</string>
         <key>caret</key><string>{{ $p.signal }}</string>
         <key>lineHighlight</key><string>{{ $p.panel }}</string>
         <key>selection</key><string>{{ $p.selection }}</string>
       </dict>
     </dict>
+    {{- /* Match markup.raw.inline only. Fenced code keeps its own syntax colors. */ -}}
     {{- range $scope, $color := dict
       "comment, punctuation.definition.comment" $p.comment
       "keyword, storage, entity.name.tag, constant.language" $p.branch
@@ -26,6 +28,18 @@
       "entity.name.type, entity.name.class, support.type, support.class, entity.other.attribute-name, variable.parameter, markup.underline.link" $p.path
       "variable.language, keyword.control.import, storage.modifier" $p.branch
       "invalid, markup.deleted" $p.alert
+      "markup.heading.1 entity.name.section.markdown" $p.signal
+      "markup.heading.2 entity.name.section.markdown, text.html.markdown meta.link, text.html.markdown meta.image" $p.blue
+      "entity.name.section.markdown, text.html.markdown meta.table.header, markup.italic.markdown" $p.path
+      "markup.raw.inline.markdown" $p.added
+      "markup.bold.markdown, constant.other.language-name.markdown" $p.branch
+      "text.html.markdown markup.underline.link, markup.quote.markdown" $p.muted
+      "punctuation.definition.list_item.markdown, punctuation.definition.blockquote.markdown" $p.line
+      "punctuation.definition.heading.begin.markdown, text.html.markdown punctuation.definition.raw" $p.gutter
+      "text.html.markdown punctuation.definition.link, text.html.markdown punctuation.definition.image" $p.gutter
+      "text.html.markdown punctuation.definition.metadata" $p.gutter
+      "text.html.markdown punctuation.definition.bold, text.html.markdown punctuation.definition.italic" $p.gutter
+      "punctuation.separator.table-cell.markdown, punctuation.section.table-header.markdown" $p.gutter
     }}
     <dict>
       <key>scope</key><string>{{ $scope }}</string>

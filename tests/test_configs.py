@@ -81,6 +81,7 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual(scheme['selectionBackground'], '#1C354B')
             syntax = (roaming / 'bat/themes/Pulse.tmTheme').read_bytes()
             self.assertEqual(plistlib.loads(syntax)['name'], 'Pulse')
+            self.assertEqual(plistlib.loads(syntax)['settings'][0]['settings']['gutterForeground'], palette['gutter'])
             self.assertEqual(syntax, (home / '.codex/themes/Pulse.tmTheme').read_bytes())
             self.assertEqual(syntax, (roaming / 'yazi/config/Pulse.tmTheme').read_bytes())
             yazi = tomllib.loads((roaming / 'yazi/config/theme.toml').read_text())

@@ -248,7 +248,8 @@ the full installer obtains these tools through Homebrew.
 
 Fish makes fzf preview functions available to non-interactive child shells.
 Aliases, bindings, zoxide and Starship initialize only in interactive shells.
-Fish and Zsh preserve the terminal-provided `TERM`. On macOS both shells use
+Fish and Zsh preserve the terminal-provided `TERM`. For `xterm-rex` sessions
+without `COLORTERM`, both shells set it to `truecolor`. On macOS both shells use
 the deployed eza theme in `~/.config/eza` unless `EZA_CONFIG_DIR` is already set.
 Inherited locale settings are preserved. User, Bun, and Cargo binary directories
 are available in both shells without accumulating duplicate PATH entries on reload.
@@ -262,7 +263,9 @@ skips prompt initialization. Disabling `bat`, `eza`, `git`, `nvim` or `claude`
 omits the corresponding interactive aliases. Commands remain available by
 their full names. The default editor stays `nvim` unless overridden locally.
 
-- `ls`, `ll`, `la`, `lla` use eza when available; `cat` uses bat when available.
+- `ls`, `ll`, `la`, `lla` use eza when available. Interactive `cat` uses bat
+  with Pulse syntax, line numbers and grid colors. Try `cat README.md` to see
+  headings, inline code, links and fenced code. Use `command cat` for plain output.
 - `g` runs Git, `c` runs Claude, and `vim` runs Neovim when installed.
 - `claude-yolo` runs Claude with permission checks disabled.
 - Fish uses native highlighting with the Pulse palette. Right accepts an

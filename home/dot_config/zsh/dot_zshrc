@@ -30,6 +30,11 @@ fi
 # Interactive integrations never run during script execution.
 [[ -o interactive ]] || return 0
 
+# Preserve truecolor in Rex sessions where SSH forwarded only TERM.
+if [[ $TERM == xterm-rex && -z ${COLORTERM+x} ]]; then
+    export COLORTERM=truecolor
+fi
+
 # Installed explicitly by install/install.sh --plugins-only.
 if [[ -z ${ZSH:-} ]]; then
     ZSH="${XDG_DATA_HOME:-$HOME/.local/share}/oh-my-zsh"

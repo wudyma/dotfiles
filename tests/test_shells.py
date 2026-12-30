@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import tomllib
 import unittest
 
 REPO = Path(__file__).resolve().parents[1]
@@ -365,6 +366,48 @@ class ShellTests(unittest.TestCase):
         self.assertIn('git preview works', result.stdout)
         self.assertNotIn('Unknown command', result.stderr)
         self.assertFalse(self.marker.exists())
+
+    @unittest.skipUnless(shutil.which('bat'), 'requires bat')
+    def test_rex_cat_uses_pulse_for_code_markdown_and_gutter(self):
+        for name in ('starship', 'zoxide'):
+            (self.bin / name).unlink()
+        (self.bin / 'bat').symlink_to(shutil.which('bat'))
+        for name in list(self.env):
+            if name.startswith('BAT_') or name in ('NO_COLOR', 'COLORTERM'):
+                self.env.pop(name)
+        self.env.update(TERM='xterm-rex', XDG_CONFIG_HOME=str(self.root / '.config'), DOTFILES_SKIP_PDFJS='1')
+        subprocess.run([shutil.which('chezmoi'), '--source', str(REPO), '--no-tty', 'apply', '--include=dirs,files',
+                        str(self.root / '.config/bat')], cwd=self.root, env=self.env, check=True)
+        subprocess.run(['bat', 'cache', '--build'], cwd=self.root, env=self.env, check=True, capture_output=True)
+        sample = self.root / 'sample file.py'
+        sample.write_text('return 42\n')
+        readme = self.root / 'README.md'
+        readme.write_text('# dotfiles\n\nUse `home/` with **Rex** and [docs](guide.md).\n\n'
+                          '```python\ndef greet():\n    return 7\n```\n')
+        args = ['--paging=never', '--color=always', '--decorations=always', '--style=numbers,grid',
+                '--terminal-width=60']
+        reference = subprocess.check_output(['bat', '--theme=Pulse', *args, sample, readme], text=True,
+                                            env=dict(self.env, COLORTERM='truecolor'))
+        palette = tomllib.loads((REPO / 'home/dot_config/starship.toml').read_text())['palettes']['pulse']
+
+        def foreground(color):
+            rgb = ';'.join(map(str, bytes.fromhex(palette[color][1:])))
+            return f'\x1b[38;2;{rgb}m'
+
+        self.assertIn(foreground('gutter'), reference.splitlines()[0])
+        for color, token in [('gutter', '```'), ('branch', 'return'), ('signal', 'dotfiles'),
+                             ('added', 'home/'), ('branch', 'Rex'), ('blue', 'docs'), ('muted', 'guide.md'),
+                             ('branch', 'python'), ('blue', 'greet'), ('warm', '7')]:
+            self.assertIn(foreground(color) + token, reference)
+        self.assertNotIn('\x1b[38;5;238m', reference)
+        # Zsh expands aliases when it parses a command, after startup has completed.
+        (self.root / 'show').write_text(f'cat {" ".join(args)} "$HOME/sample file.py" "$HOME/README.md"\n')
+        for shell, startup in (('fish', '$HOME/config/fish/config.fish'), ('zsh', '$ZDOTDIR/.zshrc')):
+            with self.subTest(shell=shell):
+                command = f'source "{startup}"; source "$HOME/show"'
+                result = self.run_shell(shell, command, interactive=True)
+                self.assertEqual(result.stdout, reference)
+                self.assertEqual(result.stderr, '')
 
     def test_shell_integrations_obey_opt_out_even_with_commands_installed(self):
         for name in ('bat', 'eza', 'fzf', 'nvim'):
