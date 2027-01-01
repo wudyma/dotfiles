@@ -573,18 +573,28 @@ With the Neovim integration enabled, Fish, Zsh and PowerShell also use
 An existing `NVIM_TERMDEFS` takes precedence. Other terminals keep Neovim's
 mode-specific cursors.
 
-[Fish](home/dot_config/fish/pulse.fish) uses `◇` locally and `◆` with a hostname
-over SSH or in Rex on Linux. Enter collapses the prompt to a short directory
-and, when applicable, the host. Run `disable_transience` to keep the full
-history prompt or `enable_transience` to restore folding.
+[Fish](home/dot_config/fish/pulse.fish), [Zsh](home/dot_config/zsh/integrations.zsh.tmpl)
+and [PowerShell](home/Documents/PowerShell/Pulse.ps1) show `◇` locally, including
+local Rex sessions. SSH and remote Rex sessions show `◆` and the hostname.
+At shell startup Pulse checks the apps attached to the current Rex session once.
+A local viewer takes precedence when both local and remote viewers are connected.
+Fish and Zsh share a [Rex check](home/dot_config/starship/rex-remote.sh) that
+uses `jq`. An unavailable check defaults to local.
 
-[PowerShell](home/Documents/PowerShell/Pulse.ps1) shares the palette, spacing
-and history folding. Local Windows Terminal and Rex sessions show `◇`. SSH and
-remote Rex sessions show `◆` and the hostname. At startup Pulse checks the apps
-attached to the Rex session once. A local app takes precedence if both are
-connected. If the check fails, Pulse defaults to local. For a Rex connection
-that cannot be identified, set `$env:PULSE_REX_REMOTE = '1'` in the remote
-PowerShell profile, or use `'0'` for local. SSH always takes precedence.
+For connections Rex cannot distinguish, set `PULSE_REX_REMOTE` in your
+machine-local configuration. Use `1` for remote or `0` for local. SSH always
+takes precedence. Open a new shell after changing the setting or switching viewers.
+
+| Shell | File | Example for a remote Rex host |
+| --- | --- | --- |
+| Fish | `~/.config/fish/config-local.fish` | `set -gx PULSE_REX_REMOTE 1` |
+| Zsh | `~/.config/zsh/local.zsh` | `export PULSE_REX_REMOTE=1` |
+| PowerShell | `Profile.local.ps1` | `$env:PULSE_REX_REMOTE = '1'` |
+
+In Fish, Enter collapses the prompt to a short directory and, when applicable,
+the host. Run `disable_transience` to keep the full history prompt or
+`enable_transience` to restore folding.
+
 PowerShell keeps the active environment and any timing on the first line.
 Use `Disable-TransientPrompt` and `Enable-TransientPrompt` to toggle folding.
 An explicit custom `STARSHIP_CONFIG` bypasses the Pulse hooks.
@@ -633,11 +643,12 @@ Run checks locally:
 ```bash
 bash -n install/install.sh
 shellcheck install/install.sh
+sh tests/test_rex_prompt.sh
 uv run python -m unittest discover -s tests -v
 pwsh -NoProfile -File tests/test_windows.ps1
 ```
 
-Use Python 3.11+; install Fish 4+, Zsh, Neovim, Starship, bat, eza, and
+Use Python 3.11+; install Fish 4+, Zsh, Neovim, Starship, jq, bat, eza, and
 oxfmt to run all smoke tests.
 Install chezmoi for the deployment tests. Checks for unavailable applications are skipped.
 Tests use temporary directories, parse JSON/TOML/JSONC, compile Neovim Lua, and

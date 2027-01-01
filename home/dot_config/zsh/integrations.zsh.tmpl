@@ -36,7 +36,10 @@ fi
 {{ if not (has "starship" $off) -}}
 if (( $+commands[starship] )); then
     unset PULSE_HOST
-    if [[ -n $SSH_CONNECTION$SSH_CLIENT$SSH_TTY || ( $OSTYPE == linux* && ( $TERM_PROGRAM == rex || -n $REX_BLOCK ) ) ]]; then
+    if [[ -n $SSH_CONNECTION$SSH_CLIENT$SSH_TTY ]]; then
+        export PULSE_HOST='◆'
+    elif [[ ( $TERM_PROGRAM == rex || -n $REX_BLOCK ) && -r "$ZDOTDIR/../starship/rex-remote.sh" ]] &&
+         sh "$ZDOTDIR/../starship/rex-remote.sh" "$OSTYPE"; then
         export PULSE_HOST='◆'
     fi
     eval "$(starship init zsh)"

@@ -332,7 +332,8 @@ class ConfigTests(unittest.TestCase):
             (config / 'starship').mkdir()
             env = dict(os.environ, HOME=temporary, XDG_CONFIG_HOME=str(config),
                        XDG_CACHE_HOME=str(root / 'cache'), TERM='xterm-256color',
-                       TERM_PROGRAM='rex', VIRTUAL_ENV='/example/py312', DOTFILES_SKIP_PDFJS='1')
+                       TERM_PROGRAM='rex', REX_BLOCK='', PULSE_REX_REMOTE='1',
+                       VIRTUAL_ENV='/example/py312', DOTFILES_SKIP_PDFJS='1')
             for name in ('SSH_CONNECTION', 'SSH_CLIENT', 'SSH_TTY', 'STARSHIP_CONFIG',
                          'PULSE_HOST', 'PULSE_GAP', 'STARSHIP_CACHE'):
                 env.pop(name, None)
@@ -403,11 +404,22 @@ class ConfigTests(unittest.TestCase):
             env.update(TERM_PROGRAM='', REX_BLOCK='test')
             self.assertTrue(render('codex')[0].startswith('◆ ' + host))
             env.update(TERM_PROGRAM='rex', REX_BLOCK='')
+            del env['PULSE_REX_REMOTE']
+            for platform in ('Linux', 'Darwin'):
+                left, _, history = render('', platform=platform)
+                self.assertTrue(left.startswith('◇ ~'), left)
+                self.assertNotIn(host, history)
+            env.update(SSH_TTY='/dev/ttys001', PULSE_REX_REMOTE='0')
+            left, _, _ = render('', platform='Darwin')
+            self.assertTrue(left.startswith('◆ '), left)
+            self.assertIn(host, left)  # Starship may insert the SSH username before @host.
+            del env['SSH_TTY']
             for command in ('nvim app.py', 'codex', 'claude', 'c', 'claude-yolo', 'cmg'):
                 left, _, _ = render(command, platform='Darwin')
                 self.assertTrue(left.startswith('◇ ~'), left)
                 self.assertNotIn('12s', left)
                 self.assertNotIn(host, left)
+            env['PULSE_REX_REMOTE'] = '1'
             for command in ('c -p test', 'claude --print test', 'claude-yolo -p test'):
                 left, right, _ = render(command, cols=80)
                 self.assertTrue(left.startswith('\n◆ ' + host), left)

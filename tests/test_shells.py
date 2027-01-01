@@ -471,13 +471,16 @@ class ShellTests(unittest.TestCase):
         for key in ('FZF_DEFAULT_OPTS', 'FZF_DEFAULT_OPTS_FILE', 'NO_COLOR',
                     'TERM_PROGRAM', 'SSH_CONNECTION', 'SSH_CLIENT', 'SSH_TTY'):
             self.env.pop(key, None)
-        self.env.update(REX_BLOCK='test', COLORTERM='inherited', LANG='C.UTF-8', LC_CTYPE='C.UTF-8')
+        self.env.update(REX_BLOCK='test', COLORTERM='inherited', LANG='C.UTF-8', LC_CTYPE='C.UTF-8',
+                        PULSE_HOST='◆', PULSE_REX_REMOTE='0')
+        (self.zsh.parent / 'starship').mkdir(exist_ok=True)
+        shutil.copyfile(REPO / 'home/dot_config/starship/rex-remote.sh', self.zsh.parent / 'starship/rex-remote.sh')
         (self.zsh / 'homebrew.zsh').write_text('path=("$HOME/brew" $path)\n')
         (self.bin / 'starship').write_text('#!/bin/sh\nexit 0\n')
         (self.bin / 'zoxide').unlink()
         script = '''
             [[ $path[1] == "$HOME/bin" && $path[2] == "$HOME/brew" ]] || exit 1
-            [[ $COLORTERM == inherited && $PULSE_HOST == ◆ ]] || exit 2
+            [[ $COLORTERM == inherited && -z $PULSE_HOST ]] || exit 2
             [[ $FZF_DEFAULT_OPTS == *--color=* ]] || exit 3
             [[ $aliases[gst] == "git status" && $aliases[gd] == "git diff" ]] || exit 4
             print -r -- "$PATH"
@@ -485,6 +488,10 @@ class ShellTests(unittest.TestCase):
         paths = [subprocess.check_output(['zsh', flags, script], env=self.env, text=True, cwd=self.root)
                  for flags in ('-dic', '-dlic')]
         self.assertEqual(*paths)
+        for settings in ({'PULSE_REX_REMOTE': '1'}, {'SSH_CLIENT': 'test'}):
+            result = subprocess.check_output(['zsh', '-dic', 'print -r -- "$PULSE_HOST"'],
+                                             env=dict(self.env, **settings), text=True, cwd=self.root)
+            self.assertEqual(result.strip(), '◆')
 
     def test_fish_shortcuts_without_zsh(self):
         # Even when a plugin checkout exists, Fish must never call Zsh.

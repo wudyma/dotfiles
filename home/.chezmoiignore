@@ -22,6 +22,7 @@ AppData/Local/dotfiles
 .config/lazygit
 .config/yazi
 .config/zsh
+.config/starship/rex-remote.sh
 {{ else }}
 AppData
 .config/ghq/pick.ps1

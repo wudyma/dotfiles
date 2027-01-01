@@ -3,8 +3,12 @@ set -g __pulse_dir (path normalize "$__fish_config_dir/..")
 set -g __pulse_duration 0
 set -g __pulse_after_job 0
 set -eg PULSE_HOST
-if test -n "$SSH_CONNECTION$SSH_CLIENT$SSH_TTY"; or test "$platform" = Linux -a \( "$TERM_PROGRAM" = rex -o -n "$REX_BLOCK" \)
+if test -n "$SSH_CONNECTION$SSH_CLIENT$SSH_TTY"
     set -gx PULSE_HOST '◆'
+else if test "$TERM_PROGRAM" = rex -o -n "$REX_BLOCK"
+    if test -r "$__pulse_dir/starship/rex-remote.sh"; and sh "$__pulse_dir/starship/rex-remote.sh" "$platform"
+        set -gx PULSE_HOST '◆'
+    end
 end
 
 function __pulse_layout --on-variable COLUMNS --on-variable LINES
