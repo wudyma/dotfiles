@@ -566,12 +566,13 @@ Pulse uses forward slashes for display and abbreviates the default ghq prefix
 `~/repos/github.com/`. Other hosts keep their domain within the directory
 depth limit.
 
-In Rex, choose cursor shape, blink and color in the terminal. The shell
-prompts leave them alone. Neovim disables mode-specific cursors in Rex.
-With the Neovim integration enabled, Fish, Zsh and PowerShell also use
-`NVIM_TERMDEFS` on Neovim 0.13+ to suppress startup and exit cursor changes.
-An existing `NVIM_TERMDEFS` takes precedence. Other terminals keep Neovim's
-mode-specific cursors.
+Choose the shell cursor in Rex. Fish, Zsh and the Starship prompts leave it
+alone. Inside Neovim, Pulse uses a steady block for Normal and Visual, a
+blinking bar for Insert and the command line, and an underline for Replace.
+Rex restores the original shape when Neovim leaves the alternate screen.
+For Neovim 0.13+, the shell integrations use `NVIM_TERMDEFS` to save and
+restore blinking (DEC mode 12) around that screen switch. An existing
+`NVIM_TERMDEFS` takes precedence. Open a fresh Rex block after updating.
 
 [Fish](home/dot_config/fish/pulse.fish), [Zsh](home/dot_config/zsh/integrations.zsh.tmpl)
 and [PowerShell](home/Documents/PowerShell/Pulse.ps1) show `◇` locally, including

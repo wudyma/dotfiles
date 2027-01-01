@@ -56,9 +56,15 @@ if vim.g.clipboard == nil and (ssh or remote_rex) then
 end
 vim.opt.clipboard:append("unnamedplus") -- Use system clipboard
 
--- SSH may forward only TERM. Leave cursor shape, blink and color to Rex.
+-- Rex owns the shell cursor. Use Pulse mode cues inside Neovim's alternate screen.
 if rex or vim.env.TERM == "xterm-rex" then
-	vim.opt.guicursor = ""
+	vim.opt.guicursor = {
+		"n-v-ve-sm:block-blinkon0",
+		"i-c-ci:ver25-blinkwait700-blinkoff400-blinkon250",
+		"r-cr:hor20-blinkon0",
+		"o:hor50-blinkon0",
+		"a:Cursor/lCursor",
+	}
 else
 	vim.opt.guicursor =
 		"n-v-c:block,i-ci-ve:ver25,r-cr:hor20,o:hor50,a:blinkwait700-blinkoff400-blinkon250-Cursor/lCursor,sm:block-blinkwait175-blinkoff150-blinkon175"

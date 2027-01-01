@@ -235,13 +235,13 @@ class ShellTests(unittest.TestCase):
                     os.close(slave)
                     os.close(master)
 
-    def test_rex_neovim_cursor_overrides(self):
+    def test_rex_neovim_saves_blink_around_alternate_screen(self):
         for name in ('starship', 'zoxide'):
             (self.bin / name).unlink()
         self.env.pop('NVIM_TERMDEFS', None)
         self.env.update(TERM_PROGRAM='', REX_BLOCK='')
-        expected = {'set_cursor_style': '', 'reset_cursor_style': '',
-                    'set_cursor_color': '', 'reset_cursor_color': ''}
+        expected = {'enter_ca_mode': '\x1b[?12s\x1b[?1049h\x1b[22;0;0t',
+                    'exit_ca_mode': '\x1b[?1049l\x1b[23;0;0t\x1b[?12r'}
         for shell, startup in (('fish', '$XDG_CONFIG_HOME/fish/config.fish'), ('zsh', '$ZDOTDIR/.zshrc')):
             def termdefs():
                 code = f'source "{startup}"; printf "%s" "$NVIM_TERMDEFS"'

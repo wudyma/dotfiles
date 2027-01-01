@@ -1,1 +1,1 @@
-{"set_cursor_style":"","reset_cursor_style":"","set_cursor_color":"","reset_cursor_color":""}
+{"enter_ca_mode":"\u001b[?12s\u001b[?1049h\u001b[22;0;0t","exit_ca_mode":"\u001b[?1049l\u001b[23;0;0t\u001b[?12r"}
