@@ -1,5 +1,14 @@
 # Repository review
 
+## Neovim lockfile restore — 2027-01-01
+
+The `vim.pack` migration had left `nvim-pack-lock.json` ignored while earlier
+review notes still described a tracked Neovim lockfile. The lockfile is now
+tracked again, deployed by chezmoi, and checked against the declared plugin
+list; the obsolete `lazy-lock.json` ignore entry is removed. Plugin updates stay
+explicit through `:lua vim.pack.update()` and are reviewed through the committed
+lockfile diff.
+
 ## Application configuration follow-up — 2026-11-02
 
 The previous change is committed as `fd218b5`; Linux/macOS validation and native

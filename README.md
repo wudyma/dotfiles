@@ -616,11 +616,12 @@ An explicit custom `STARSHIP_CONFIG` bypasses the Pulse hooks.
   bypass the Pulse hooks.
 
 After full setup, restart your terminal. On first launch, Neovim installs plugins
-with `vim.pack` and records their revisions in a local `nvim-pack-lock.json`. To
-review plugin updates, run `:lua vim.pack.update()`.
+with `vim.pack` from the tracked `nvim-pack-lock.json`. To review plugin updates,
+run `:lua vim.pack.update()`, then commit the resulting lockfile changes after
+intentional updates.
 After applying a Neovim upgrade, close the editor and preview retired plugins
 with `uv run install/cleanup-nvim.py`. Add `--apply` to back up matching files
-and update the local lockfile. [Details](home/dot_config/nvim/README.md).
+and update the lockfile. [Details](home/dot_config/nvim/README.md).
 
 ## Maintenance and validation
 
@@ -636,6 +637,8 @@ uv run python -m unittest discover -s tests -v
 Commit the updated source, license, and manifest together. Oh My
 Zsh and its extra plugins use pinned revisions on fresh installation (see
 `install_plugins` in the Unix installer); existing installations are never reset.
+Commit `home/dot_config/nvim/nvim-pack-lock.json` together with intentional
+Neovim plugin updates.
 Homebrew/winget manifests select packages, not exact binary versions.
 
 Run checks locally:

@@ -18,7 +18,7 @@
 | 查看当前文件的格式化器 | `:ConformInfo` |
 | 查询某个快捷键来自哪里 | 例如 `:verbose nmap ;f` |
 
-插件提交记录在本机配置目录的 `nvim-pack-lock.json`，Git 忽略这个文件。新机器首次安装时会重新解析插件版本。默认加载 20 个插件，Blink 使用 1.x。
+插件提交记录在仓库跟踪的 `nvim-pack-lock.json`，由 chezmoi 部署到配置目录。新机器首次安装时按锁文件检出对应版本；有意更新插件并执行 `:lua vim.pack.update()` 后，请一并提交锁文件改动。默认加载 20 个插件，Blink 使用 1.x。
 
 从旧版本升级时，先执行 `cm apply` 并关闭 Neovim。在 dotfiles 仓库运行 `uv run install/cleanup-nvim.py` 预览，再加 `--apply` 将匹配原版本、没有本地源码修改的旧插件及对应服务端移到 `~/.local/state/dotfiles/nvim-retired-*/`。该目录也保留原锁文件。脚本只处理明确列出的项目，保留登录信息。Windows 下如果 Mason 使用了单独的启动脚本，按提示在 Neovim 中执行 `:MasonUninstall copilot-language-server`。
 

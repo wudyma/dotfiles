@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -24,12 +25,24 @@ class VendorTests(unittest.TestCase):
                 self.assertEqual(hashlib.sha256((root / name / file).read_bytes()).hexdigest(), expected, file)
             self.assertTrue(any(file.lower().startswith('license') for file in plugin['files']))
 
-    def test_default_neovim_lockfile_is_local(self):
+    def test_neovim_lockfile_is_tracked_and_matches_plugins(self):
+        lockfile = REPO / 'home/dot_config/nvim/nvim-pack-lock.json'
+        self.assertTrue(lockfile.is_file())
         result = subprocess.run(
             ['git', 'check-ignore', '--no-index', 'home/dot_config/nvim/nvim-pack-lock.json'],
             cwd=REPO, capture_output=True, text=True,
         )
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        init = (REPO / 'home/dot_config/nvim/lua/wudyma/plugins/init.lua').read_text()
+        declared = {
+            repo.rsplit('/', 1)[1]: 'https://github.com/' + repo
+            for repo in re.findall(r'gh\("([^"]+)"\)', init)
+        }
+        plugins = json.loads(lockfile.read_text())['plugins']
+        self.assertEqual(set(plugins), set(declared))
+        for name, entry in plugins.items():
+            self.assertEqual(entry['src'], declared[name], name)
+            self.assertRegex(entry['rev'], r'^[0-9a-f]{40}$', name)
 
 
 class ShellTests(unittest.TestCase):

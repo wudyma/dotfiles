@@ -11,10 +11,8 @@ home/dot_config/fish/fish_variables
 home/dot_config/fish/functions/_*
 
 # Neovim
-home/dot_config/nvim/lazy-lock.json
 home/dot_config/nvim/lazyvim.json
 home/dot_config/nvim/lua/wudyma/plugins/local.lua
-home/dot_config/nvim/nvim-pack-lock.json
 
 # Yazi plugins and flavors
 home/dot_config/yazi/flavors
