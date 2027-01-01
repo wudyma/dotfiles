@@ -17,6 +17,9 @@ fi
 (( $+commands[bat] )) && alias cat=bat
 {{ end -}}
 {{ if not (has "nvim" $off) -}}
+if [[ -z ${NVIM_TERMDEFS+x} && ( $TERM_PROGRAM == rex || -n $REX_BLOCK || $TERM == xterm-rex ) ]]; then
+    export NVIM_TERMDEFS='{{ include ".chezmoitemplates/nvim-rex.json" | trim }}'
+fi
 (( $+commands[nvim] )) && alias vim=nvim
 {{ end -}}
 {{ if not (has "claude" $off) -}}

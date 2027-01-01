@@ -143,9 +143,12 @@ class ConfigTests(unittest.TestCase):
 
             integrations = home / 'Documents/PowerShell/Integrations.ps1'
             self.assertIn('$dotfilesDisabled = @(\n)', integrations.read_text())
+            self.assertIn('$env:NVIM_TERMDEFS = ', integrations.read_text())
+            self.assertNotIn('`e[5 q', (integrations.parent / 'Pulse.ps1').read_text())
             off = ['eza', 'git', 'starship', 'nvim', 'claude', 'bat', 'fzf', 'zoxide']
             chezmoi('apply', '--include=dirs,files', disabled=off)
             self.assertCountEqual(re.findall(r"^    '([^']+)'$", integrations.read_text(), re.M), off)
+            self.assertNotIn('NVIM_TERMDEFS', integrations.read_text())
             # Reconstruct the JSON written by cmd. A bare "echo" would append
             # "ECHO is off." and break the next read of the manifest.
             scripts = chezmoi('diff', '--include=scripts', '--no-pager', disabled=off)
@@ -445,7 +448,7 @@ class ConfigTests(unittest.TestCase):
             self.assertIn('×1\n╰❯ ', left)
 
     @unittest.skipUnless(shutil.which('nvim'), 'Neovim is not installed')
-    def test_neovim_clipboard_selection(self):
+    def test_neovim_terminal_clipboard_and_cursor(self):
         options = REPO / 'home/dot_config/nvim/lua/wudyma/config/options.lua'
         with tempfile.TemporaryDirectory(prefix='dotfiles-clipboard-') as root:
             env = dict(os.environ, HOME=root, XDG_CONFIG_HOME=root, XDG_DATA_HOME=root,
@@ -453,8 +456,10 @@ class ConfigTests(unittest.TestCase):
             for name in ('TERM_PROGRAM', 'REX_BLOCK', 'NVIM_REX_CLIPBOARD', 'SSH_TTY',
                          'SSH_CONNECTION', 'PROVIDER_OVERRIDE'):
                 env.pop(name, None)
+            env['TERM'] = 'xterm-256color'
             for session, expected in (
                 ({}, 'auto'),
+                ({'TERM': 'xterm-rex'}, 'auto'),
                 ({'TERM_PROGRAM': 'rex'}, 'osc52' if sys.platform == 'linux' else 'auto'),
                 ({'REX_BLOCK': '1', 'NVIM_REX_CLIPBOARD': 'osc52'}, 'osc52'),
                 ({'TERM_PROGRAM': 'Windows_Terminal'}, 'auto'),
@@ -463,16 +468,19 @@ class ConfigTests(unittest.TestCase):
                 ({'SSH_TTY': '/dev/pts/1', 'PROVIDER_OVERRIDE': 'tmux'}, 'tmux'),
             ):
                 with self.subTest(session=session):
+                    rex = 'TERM' in session or session.get('TERM_PROGRAM') == 'rex' or 'REX_BLOCK' in session
                     result = subprocess.run([
                         'nvim', '--headless', '-u', 'NONE', '-i', 'NONE', '-n',
                         '-c', 'lua vim.g.clipboard = vim.env.PROVIDER_OVERRIDE; '
                               'dofile(vim.env.OPTIONS_PATH); '
+                              'assert((vim.o.guicursor == "") == (vim.env.TEST_REX == "1"), "cursor style"); '
                               'assert((vim.g.clipboard or "auto") == vim.env.EXPECTED, "clipboard provider"); '
                               'assert(vim.tbl_contains(vim.opt.clipboard:get(), "unnamedplus"), "unnamedplus"); '
                               'if vim.g.clipboard == "osc52" then '
                               'assert(vim.fn["provider#clipboard#Executable"]() == "OSC 52") end',
                         '-c', 'if !empty(v:errmsg) | cquit 1 | endif', '-c', 'qa!',
-                    ], env=dict(env, EXPECTED=expected, **session), capture_output=True, text=True, timeout=10)
+                    ], env=dict(env, EXPECTED=expected, TEST_REX=str(int(rex)), **session),
+                        capture_output=True, text=True, timeout=10)
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     @unittest.skipUnless(shutil.which('nvim'), 'Neovim is not installed')

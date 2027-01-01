@@ -24,6 +24,10 @@ end
 type -q bat; and alias cat bat
 {{ end -}}
 {{ if not (has "nvim" $off) -}}
+# Nvim 0.13 can set the cursor before init.lua and reset it even with guicursor empty.
+if not set -q NVIM_TERMDEFS; and test "$TERM_PROGRAM" = rex -o -n "$REX_BLOCK" -o "$TERM" = xterm-rex
+    set -gx NVIM_TERMDEFS '{{ include ".chezmoitemplates/nvim-rex.json" | trim }}'
+end
 command -q nvim; and alias vim nvim
 {{ end -}}
 {{ if not (has "claude" $off) -}}

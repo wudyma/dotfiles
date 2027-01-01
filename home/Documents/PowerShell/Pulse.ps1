@@ -38,11 +38,6 @@ function Update-PulseLayout([string]$CommandLine, [int]$Columns, [int]$Rows) {
 }
 
 function Invoke-Starship-PreCommand {
-    # Restore the Rex bar after a TUI has finished resetting the terminal.
-    if (($env:TERM_PROGRAM -eq 'rex' -or $env:REX_BLOCK -or $env:TERM -eq 'xterm-rex') -and
-        ![Console]::IsOutputRedirected) {
-        [Console]::Write("`e[5 q")
-    }
     $size = $Host.UI.RawUI.WindowSize
     Update-PulseLayout (Get-History -Count 1).CommandLine $size.Width $size.Height
 }

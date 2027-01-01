@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import tomllib
 import unittest
+from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -189,22 +190,22 @@ class ShellTests(unittest.TestCase):
                 self.assertFalse(self.marker.exists())
 
     @unittest.skipUnless(os.name == 'posix' and shutil.which('fish'), 'requires a Unix Fish terminal')
-    def test_rex_cursor_after_tui(self):
+    def test_fish_leaves_rex_cursor_unchanged(self):
         import pty
 
         for name in ('starship', 'zoxide'):
             (self.bin / name).unlink()
         code = r'''
             source "$XDG_CONFIG_HOME/fish/config.fish"
-            printf '\e[0 q'
+            emit fish_preexec nvim
             emit fish_postexec nvim
+            emit fish_focus_in
             printf 'END'
         '''
-        for term, program, block, bar in (
-            ('xterm-rex', '', '', True),
-            ('xterm-256color', 'rex', '', True),
-            ('xterm-256color', '', 'test', True),
-            ('xterm-256color', '', '', False),
+        for term, program, block in (
+            ('xterm-rex', '', ''),
+            ('xterm-256color', 'rex', ''),
+            ('xterm-256color', '', 'test'),
         ):
             with self.subTest(term=term, program=program, block=block):
                 master, slave = pty.openpty()
@@ -215,10 +216,35 @@ class ShellTests(unittest.TestCase):
                     self.assertEqual(result.returncode, 0, result.stderr)
                     os.set_blocking(master, False)
                     output = os.read(master, 4096)
-                    self.assertIn(b'\x1b[0 q' + (b'\x1b[5 q' if bar else b'') + b'END', output)
+                    self.assertIn(b'END', output)
+                    self.assertNotRegex(output + result.stderr, rb'\x1b(?:\[\d* q|\[\?12[hl]|\]1?12\b)')
                 finally:
                     os.close(slave)
                     os.close(master)
+
+    def test_rex_neovim_cursor_overrides(self):
+        for name in ('starship', 'zoxide'):
+            (self.bin / name).unlink()
+        self.env.pop('NVIM_TERMDEFS', None)
+        self.env.update(TERM_PROGRAM='', REX_BLOCK='')
+        expected = {'set_cursor_style': '', 'reset_cursor_style': '',
+                    'set_cursor_color': '', 'reset_cursor_color': ''}
+        for shell, startup in (('fish', '$XDG_CONFIG_HOME/fish/config.fish'), ('zsh', '$ZDOTDIR/.zshrc')):
+            def termdefs():
+                code = f'source "{startup}"; printf "%s" "$NVIM_TERMDEFS"'
+                return self.run_shell(shell, code, interactive=True).stdout
+
+            with self.subTest(shell=shell):
+                self.render_integrations([])
+                self.assertEqual(termdefs(), '')
+                for name, value in [('TERM', 'xterm-rex'), ('TERM_PROGRAM', 'rex'), ('REX_BLOCK', '1')]:
+                    with patch.dict(self.env, {name: value}):
+                        self.assertEqual(json.loads(termdefs()), expected)
+                with patch.dict(self.env, TERM_PROGRAM='rex', NVIM_TERMDEFS='{}'):
+                    self.assertEqual(termdefs(), '{}')
+                self.render_integrations(['nvim'])
+                with patch.dict(self.env, TERM_PROGRAM='rex'):
+                    self.assertEqual(termdefs(), '')
 
     def test_reloading_shell_config_does_not_duplicate_paths(self):
         for directory in ('bin', '.local/bin', '.bun/bin', '.cargo/bin'):

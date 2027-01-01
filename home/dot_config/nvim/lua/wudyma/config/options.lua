@@ -49,16 +49,20 @@ vim.opt.mouse = "" -- Disable mouse support
 -- Select the provider before unnamedplus initializes it. Rex hosts can
 -- run without SSH variables. Keep native Windows and macOS local by default.
 local ssh = vim.env.SSH_TTY or vim.env.SSH_CONNECTION
-local rex = vim.env.TERM_PROGRAM == "rex" or vim.env.REX_BLOCK ~= nil
+local rex = vim.env.TERM_PROGRAM == "rex" or (vim.env.REX_BLOCK or "") ~= ""
 local remote_rex = rex and (vim.fn.has("linux") == 1 or vim.env.NVIM_REX_CLIPBOARD == "osc52")
 if vim.g.clipboard == nil and (ssh or remote_rex) then
 	vim.g.clipboard = "osc52"
 end
 vim.opt.clipboard:append("unnamedplus") -- Use system clipboard
 
--- Cursor settings
-vim.opt.guicursor =
-	"n-v-c:block,i-ci-ve:ver25,r-cr:hor20,o:hor50,a:blinkwait700-blinkoff400-blinkon250-Cursor/lCursor,sm:block-blinkwait175-blinkoff150-blinkon175"
+-- SSH may forward only TERM. Leave cursor shape, blink and color to Rex.
+if rex or vim.env.TERM == "xterm-rex" then
+	vim.opt.guicursor = ""
+else
+	vim.opt.guicursor =
+		"n-v-c:block,i-ci-ve:ver25,r-cr:hor20,o:hor50,a:blinkwait700-blinkoff400-blinkon250-Cursor/lCursor,sm:block-blinkwait175-blinkoff150-blinkon175"
+end
 
 -- Folding settings
 vim.opt.foldmethod = "expr" -- Use expression for folding

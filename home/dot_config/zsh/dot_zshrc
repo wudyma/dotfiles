@@ -82,13 +82,6 @@ function cmg() {
 
 source "$ZDOTDIR/integrations.zsh"
 
-# Restore Rex's bar when the line editor takes over from a TUI.
-if [[ -t 1 && ( $TERM_PROGRAM == rex || -n $REX_BLOCK || $TERM == xterm-rex ) ]]; then
-    autoload -Uz add-zle-hook-widget
-    _rex_cursor_bar() { printf '\e[5 q' >&2 }
-    add-zle-hook-widget line-init _rex_cursor_bar
-fi
-
 # Load after fzf, zoxide, and prompt widgets, as required by the plugin.
 zsh_highlight_file="${ZSH_CUSTOM:-$ZSH/custom}/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
 if [ -f "$zsh_highlight_file" ]; then

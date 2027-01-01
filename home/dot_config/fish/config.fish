@@ -47,15 +47,6 @@ if test "$TERM" = xterm-rex; and not set -q COLORTERM
     set -gx COLORTERM truecolor
 end
 
-# Rex can leave a block cursor after a TUI resets its cursor style (CSI 0 q).
-# Fish restores the bar after the command, without switching to vi bindings.
-if isatty stdout; and test "$TERM_PROGRAM" = rex -o -n "$REX_BLOCK" -o "$TERM" = xterm-rex
-    if not functions -q fish_vi_cursor_handle
-        set -q fish_cursor_default; or set -g fish_cursor_default line blink
-        fish_vi_cursor
-    end
-end
-
 function cm --wraps chezmoi
     if test "$argv[1]" = tools
         switch "$argv[2..-1]"
