@@ -281,7 +281,16 @@ $dotfilesDisabled = @('git','bat','eza','nvim','claude','starship')
         function starship { '$null = 0' }
         function Set-PSReadLineOption {}
         function Enable-TransientPrompt { $script:Enabled = $true }
+        function rex {
+            $global:LASTEXITCODE = 0
+            if (($args -join ' ') -notmatch 'client ls -s block:test --json') { throw 'wrong Rex session' }
+            $rexReply
+        }
+        $env:SSH_CONNECTION = $env:SSH_CLIENT = $env:SSH_TTY = $env:PULSE_REX_REMOTE = $null
         $env:TERM_PROGRAM = 'rex'
+        $env:REX_BLOCK = 'block:test'
+        $env:PULSE_HOST = '◆'
+        $rexReply = '{"clients":[{"info":{"kind":"app","platform":"windows"},"principal":{"transport":"named_pipe"}}]}'
         $env:STARSHIP_CONFIG = $null
         $cfg = Join-Path $env:USERPROFILE '.config'
         New-Item -ItemType Directory -Path (Join-Path $cfg 'starship') -Force | Out-Null
@@ -290,8 +299,29 @@ $dotfilesDisabled = @('git','bat','eza','nvim','claude','starship')
             New-Item -ItemType File -Path (Join-Path $cfg $name) | Out-Null
         }
         . (Join-Path $profileDir 'Pulse.ps1')
-        Assert ($script:Enabled -and $env:PULSE_HOST -eq '◆') 'missing Rex prompt'
+        Assert ($script:Enabled -and !$env:PULSE_HOST) 'local Rex inherited a remote marker'
+        Assert ((Invoke-Starship-TransientFunction) -notmatch '@.+›') 'local transient host'
+        $global:LASTEXITCODE = 13
+        $rexReply = '{"clients":[{"info":{"kind":"app"},"principal":{"transport":"tailscale"}}]}'
+        Assert (Test-PulseRemoteSession) 'missed remote Rex app'
+        Assert ($LASTEXITCODE -eq 13) 'Rex probe lost last exit code'
+        $rexReply = '{"clients":[{"info":{"kind":"app"},"principal":{"transport":"pairing"}},{"info":{"kind":"app"},"principal":{"transport":"named_pipe"}}]}'
+        Assert (!(Test-PulseRemoteSession)) 'local app did not take precedence'
+        $rexReply = '{"clients":[{"info":{"kind":"app"},"connection_state":"lost","principal":{"transport":"pairing"}},{"info":{"kind":"cli"},"principal":{"transport":"tcp"}}]}'
+        Assert (!(Test-PulseRemoteSession)) 'counted a disconnected app or CLI'
+        $rexReply = 'unavailable'
+        Assert (!(Test-PulseRemoteSession)) 'invalid Rex response marked local session remote'
+        $env:PULSE_REX_REMOTE = '1'
+        Assert (Test-PulseRemoteSession) 'ignored explicit Rex override'
+        $env:PULSE_REX_REMOTE = '0'
+        $env:SSH_CONNECTION = 'test'
+        . (Join-Path $profileDir 'Pulse.ps1')
+        Assert ($env:PULSE_HOST -eq '◆') 'missed SSH prompt'
         Assert ((Invoke-Starship-TransientFunction) -match '@.+›') 'missing transient host'
+        $env:SSH_CONNECTION = $env:REX_BLOCK = $env:PULSE_REX_REMOTE = $null
+        Assert (!(Test-PulseRemoteSession)) 'TERM_PROGRAM alone marked local Rex remote'
+        $env:TERM_PROGRAM = 'Windows_Terminal'
+        Assert (!(Test-PulseRemoteSession)) 'ordinary terminal marked remote'
         foreach ($line in 'nvim app.py','cmg','codex','claude','c','claude-yolo','yazi') {
             Update-PulseLayout $line 100 30
             Assert (!$env:PULSE_GAP -and $env:STARSHIP_CONFIG -eq $PulseSession) "timed $line"

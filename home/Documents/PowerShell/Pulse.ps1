@@ -17,9 +17,40 @@ if (!$pulseInit) { return }
 Invoke-Expression $pulseInit
 if ($env:STARSHIP_CONFIG -ne $PulseDefault -or ![IO.File]::Exists($PulseDefault)) { return }
 
-# Rex can connect to a Windows host without any SSH environment variables.
-$env:PULSE_HOST = if ($env:TERM_PROGRAM -eq 'rex' -or $env:REX_BLOCK -or
-    $env:SSH_CONNECTION -or $env:SSH_CLIENT -or $env:SSH_TTY) { '◆' } else { $null }
+function Test-PulseRemoteSession {
+    if ($env:SSH_CONNECTION -or $env:SSH_CLIENT -or $env:SSH_TTY) { return $true }
+    if (!$env:REX_BLOCK -and $env:TERM_PROGRAM -ne 'rex') { return $false }
+    if ($env:PULSE_REX_REMOTE -in '0','1') { return $env:PULSE_REX_REMOTE -eq '1' }
+    if (!$env:REX_BLOCK) { return $false }
+
+    # A Rex block identifies a pane, not its location. Query only its attached apps.
+    $savedExitCode = $global:LASTEXITCODE
+    try {
+        $json = rex --autostart=false --timeout 300ms client ls -s $env:REX_BLOCK --json 2>$null
+        if ($LASTEXITCODE -ne 0 -or !$json) { return $false }
+        $clients = ($json | ConvertFrom-Json -ErrorAction Stop).clients
+        $remote = $false
+        foreach ($client in $clients) {
+            if ($client.info.kind -ne 'app' -or $client.connection_state -eq 'lost') { continue }
+            $transport = $client.principal.transport
+            if ($transport -in 'tailscale','pairing' -or
+                ($transport -eq 'tcp' -and $client.principal.remote_addr -notmatch '^(127\.|\[::1\]|localhost:)') -or
+                ($IsWindows -and $client.info.platform -in 'macos','ios','linux','freebsd')) {
+                $remote = $true
+            } elseif ($transport -in 'named_pipe','unix','tcp') {
+                return $false
+            }
+        }
+        return $remote
+    } catch {
+        # No reachable Rex server or an older CLI. Keep the local prompt usable.
+        return $false
+    } finally {
+        $global:LASTEXITCODE = $savedExitCode
+    }
+}
+
+$env:PULSE_HOST = if (Test-PulseRemoteSession) { '◆' } else { $null }
 
 function Update-PulseLayout([string]$CommandLine, [int]$Columns, [int]$Rows) {
     $interactive = $CommandLine -match '^\s*(nvim|vi|vim|lazygit|cmg|yazi|claude|claude-yolo|c|codex)(\.exe)?(\s|$)' -and

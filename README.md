@@ -579,8 +579,13 @@ and, when applicable, the host. Run `disable_transience` to keep the full
 history prompt or `enable_transience` to restore folding.
 
 [PowerShell](home/Documents/PowerShell/Pulse.ps1) shares the palette, spacing
-and history folding. Rex and SSH show `◆` and the host. Local Windows Terminal
-shows `◇`. PowerShell keeps the active environment and any timing on the first line.
+and history folding. Local Windows Terminal and Rex sessions show `◇`. SSH and
+remote Rex sessions show `◆` and the hostname. At startup Pulse checks the apps
+attached to the Rex session once. A local app takes precedence if both are
+connected. If the check fails, Pulse defaults to local. For a Rex connection
+that cannot be identified, set `$env:PULSE_REX_REMOTE = '1'` in the remote
+PowerShell profile, or use `'0'` for local. SSH always takes precedence.
+PowerShell keeps the active environment and any timing on the first line.
 Use `Disable-TransientPrompt` and `Enable-TransientPrompt` to toggle folding.
 An explicit custom `STARSHIP_CONFIG` bypasses the Pulse hooks.
 
