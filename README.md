@@ -71,10 +71,21 @@ codex --version
 ```
 
 The installer checks both user and machine WinGet links. If WinGet extracted
-only the architecture-specific Codex executable, the installer creates a
-launcher at `%LOCALAPPDATA%\dotfiles\bin\codex.cmd`. It adds the required
-directory to the user PATH when missing. New interactive PowerShell sessions
-refresh PATH even if the Rex server is still running.
+only the architecture-specific Codex executable, the installer adds
+`%LOCALAPPDATA%\dotfiles\bin` to the user PATH and creates two files.
+
+- [codex.cmd](home/AppData/Local/dotfiles/bin/codex.cmd) is the shared launcher.
+  Run `cm diff "$env:LOCALAPPDATA\dotfiles\bin\codex.cmd"` to see local edits.
+- `codex-winget.cmd` points to the exact WinGet executable on this PC. The
+  installer owns this file. Its presence enables chezmoi management of the launcher.
+
+Run the `-LinksOnly` command above to migrate the original one-line launcher.
+The installer preserves custom launchers. If a configured Codex Desktop helper
+is missing, the launcher skips the affected integrations and selects embedded
+mode for that invocation, including `resume` and `fork`. Once the helpers are
+available, Codex can use its shared background server again.
+
+New interactive PowerShell sessions refresh PATH even if the Rex server is still running.
 
 If the installer reports a different source directory, check the top-level
 `sourceDir` in your chezmoi config. It should point to the checkout root,

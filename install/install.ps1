@@ -65,6 +65,9 @@ function Add-UserPath([string]$Directory) {
 
 function Repair-CodexPath {
     $current = Get-Command codex -CommandType Application -ErrorAction SilentlyContinue
+    $bin = Join-Path $env:LOCALAPPDATA 'dotfiles/bin'
+    $shim = Join-Path $bin 'codex.cmd'
+    $target = Join-Path $bin 'codex-winget.cmd'
     $roots = [ordered]@{ LOCALAPPDATA = 'Microsoft/WinGet'; ProgramFiles = 'WinGet' }
     foreach ($scope in $roots.Keys) {
         $base = [Environment]::GetEnvironmentVariable($scope)
@@ -77,14 +80,15 @@ function Repair-CodexPath {
             return
         }
     }
-    if ($current) { return }
+    # Revisit the old one-line launcher even when it is already on PATH.
+    if ($current -and $current.Path -ne $shim) { return }
 
     # WinGet can unpack the CLI without creating its portable command alias.
     # Keep the executable next to its helpers and delegate to it by exact name.
     foreach ($scope in $roots.Keys) {
         $base = [Environment]::GetEnvironmentVariable($scope)
         if (!$base) { continue }
-        $packages = Join-Path $base $roots[$scope] 'Packages'
+        $packages = Join-Path (Join-Path $base $roots[$scope]) 'Packages'
         $dirs = Get-ChildItem -LiteralPath $packages -Filter 'OpenAI.Codex_*' -Directory -ErrorAction SilentlyContinue
         foreach ($dir in $dirs) {
             if ($dir.Name -notmatch '^OpenAI\.Codex_[a-zA-Z0-9_.-]+$') { continue }
@@ -94,18 +98,27 @@ function Repair-CodexPath {
                     Add-UserPath $dir.FullName
                     return
                 }
-                $bin = Join-Path $env:LOCALAPPDATA 'dotfiles/bin'
-                $shim = Join-Path $bin 'codex.cmd'
                 $relative = ($roots[$scope] + '/Packages/' + $dir.Name + '/' + $exe).Replace('/', '\')
                 $content = '@"%' + $scope + '%\' + $relative + '" %*' + "`r`n"
-                if (Test-Path -LiteralPath $shim) {
-                    if ((Get-Content -Raw -LiteralPath $shim) -ne $content) {
-                        throw "Keeping existing $shim. Check its target before retrying."
-                    }
-                } else {
-                    New-Item -ItemType Directory -Path $bin -Force | Out-Null
-                    New-Item -ItemType File -Path $shim -Value $content | Out-Null
+                # Only the WinGet target is machine-specific. Let chezmoi update the wrapper.
+                $source = Join-Path $DotfilesDir 'home/AppData/Local/dotfiles/bin/codex.cmd'
+                $installed = Get-Item -LiteralPath $shim -Force -ErrorAction SilentlyContinue
+                $delegate = Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue
+                if ($delegate -and ($delegate.LinkType -or $delegate.PSIsContainer -or
+                    [IO.File]::ReadAllText($target) -cne $content)) {
+                    throw "Keeping existing $target. Check its target before retrying."
                 }
+                if ($installed -and ($installed.LinkType -or $installed.PSIsContainer)) {
+                    throw "Keeping existing $shim. Expected a regular file."
+                }
+                $legacy = $installed -and [IO.File]::ReadAllText($shim) -ceq $content
+                if ($installed -and !$delegate -and !$legacy -and
+                    [IO.File]::ReadAllText($shim) -cne [IO.File]::ReadAllText($source)) {
+                    throw "Keeping existing $shim. Check its target before retrying."
+                }
+                New-Item -ItemType Directory -Path $bin -Force | Out-Null
+                if (!$delegate) { [IO.File]::WriteAllText($target, $content) }
+                if (!$installed -or $legacy) { Copy-Item -LiteralPath $source -Destination $shim }
                 Add-UserPath $bin
                 return
             }

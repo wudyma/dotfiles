@@ -8,6 +8,10 @@
 {{ end }}
 
 {{ if eq .chezmoi.os "windows" }}
+# Only manage the fallback launcher on machines where the installer selected it.
+{{ if not (lstat (joinPath .chezmoi.destDir "AppData/Local/dotfiles/bin/codex-winget.cmd")) }}
+AppData/Local/dotfiles
+{{ end }}
 # The shared settings.json invokes a Unix-only API key helper.
 .claude/settings.json
 .zshenv
