@@ -65,6 +65,10 @@ class ConfigTests(unittest.TestCase):
             terminal, = home.glob('AppData/Local/Packages/*/LocalState/settings.json')
             settings = json.loads(terminal.read_text(encoding='utf-8'))
             self.assertEqual(settings['profiles']['defaults']['cursorShape'], 'bar')
+            self.assertEqual(settings['profiles']['defaults']['font'],
+                             {'face': 'Maple Mono NF CN', 'size': 14, 'weight': 400, 'cellHeight': '1.43'})
+            self.assertEqual(settings['profiles']['defaults']['opacity'], 95)
+            self.assertEqual(settings['profiles']['defaults']['intenseTextStyle'], 'bold')
             self.assertEqual({x['keys'] for x in settings['keybindings'] if x['id'] == 'unbound'},
                              {'ctrl+c', 'ctrl+v'})
             base = tomllib.loads((home / '.config/starship.toml').read_text(encoding='utf-8'))

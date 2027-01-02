@@ -31,7 +31,8 @@ cd ~/.dotfiles
 Full setup installs chezmoi through Homebrew, applies the configs, installs shell
 plugins, and sets Fish as the default shell. With chezmoi already
 installed, use `./install/install.sh --links-only` for configuration only.
-Use `--plugins-only` for plugins. Both modes support `--dry-run`.
+Use `--plugins-only` for plugins and [`--fonts-only`](#terminal-fonts) for fonts.
+All modes support `--dry-run`. Full setup skips fonts on headless Linux.
 Full setup and `--links-only` initialize a missing chezmoi configuration with
 the checkout path, Neovim and the delta pager when available. They preserve
 existing settings and warn if `sourceDir` points to another checkout.
@@ -51,7 +52,7 @@ pwsh -NoProfile -File .\install\install.ps1
 ```
 
 Full setup uses the [WinGet manifest](install/packages/winget.json), PSReadLine
-and PSFzf from PSGallery, and a checksum-verified Maple Mono NF CN archive.
+and PSFzf from PSGallery, and [Maple Mono NF CN VF](#terminal-fonts).
 Use `-NoFonts` to keep an existing font installation. With chezmoi already
 available, `-LinksOnly` deploys configuration without installing packages.
 On a fresh machine the installer records the checkout as chezmoi's source,
@@ -94,7 +95,7 @@ for example `sourceDir = "~/.local/share/chezmoi"`. The repository's
 
 Open a new Rex block and check `cm tools` and `cm status`. For Windows Terminal
 as a fallback, the stable Store profile uses PowerShell, Pulse,
-Maple Mono NF CN, 92% opacity and a cyan bar cursor. Use `Ctrl+Shift+C/V` for
+Maple Mono NF CN, 95% opacity and a cyan bar cursor. Use `Ctrl+Shift+C/V` for
 copy and paste. `Ctrl+C` interrupts a command and Neovim receives `Ctrl+V`.
 In Rex, select the built-in [Merino Dark palette](#pulse-colors). For remote Windows
 clipboard setup see the [Neovim guide](home/dot_config/nvim/README.md).
@@ -495,7 +496,57 @@ each machine. The installer does not supply credentials.
   live in their config directories. chezmoi renders the theme files locally.
   Yazi uses the current `[mgr]` table and `%s` opener arguments (Yazi 26+),
   preserving default file-opening rules and supporting Neovim on Unix and Windows.
-- **Fonts:** Maple Mono NF CN, with a JetBrains Mono fallback on Unix.
+- **Fonts** – [Maple Mono NF CN VF](#terminal-fonts) on desktops and JetBrains Mono on iPhone.
+
+### Terminal fonts
+
+Install fonts on the computer running Rex. A remote shell only needs the
+dotfiles. To upgrade just the fonts, run the command for your platform from
+the repository root. If Windows reports a locked font, close apps using
+it and retry from a PowerShell window with a different font.
+
+```sh
+./install/install.sh --fonts-only
+```
+
+```powershell
+pwsh -NoProfile -File .\install\install.ps1 -FontsOnly
+```
+
+The Unix command uses `jq`, `curl`, `unzip` and `sha256sum` or `shasum`.
+Full setup installs fonts on macOS, Windows and Linux desktops. Use
+`--no-fonts` or `-NoFonts` to skip them. On Linux, `--fonts-only` also works
+without `DISPLAY` or `WAYLAND_DISPLAY`. Running `chezmoi apply` alone leaves
+the installed fonts unchanged.
+
+Both installers use the [8.1 manifest](install/packages/maple-mono.json).
+They verify the [official archive](https://github.com/subframe7536/maple-font/releases/tag/v8.1)
+and both variable faces with SHA256 before replacing fonts. Matching files
+skip the download. Previous standard NF CN faces from the user font directory
+are moved to `~/.local/state/dotfiles/fonts` (or `$XDG_STATE_HOME/dotfiles/fonts`)
+on Unix and `%LOCALAPPDATA%\dotfiles\font-backups` on Windows. The Windows
+backup includes the previous user registry mappings. Check for other copies
+installed system-wide or by a font manager if duplicate faces appear.
+Reopen Rex after installation. On Windows, sign out and back in if the font
+list has not refreshed.
+
+In Rex, open **Settings → Terminal → Typography**. The family name is
+**Maple Mono NF CN** even for the variable release. These starting points
+are local client preferences.
+
+| Rex client | Family | Size | Weight | Line height |
+| --- | --- | --- | --- | --- |
+| [macOS](https://www.superlogical.com/rex/docs/reference/mac-settings) | Maple Mono NF CN | 14 pt | 425, SemiBold for bold if available | +10% |
+| [Windows 11](https://www.superlogical.com/rex/docs/reference/windows-settings) at 4K and 150% scaling | Maple Mono NF CN | 14 pt | 400 | 1.08 |
+| [iPhone](https://www.superlogical.com/rex/docs/reference/ios-settings) | Built-in JetBrains Mono | 12 pt | Default | +8% |
+
+Keep the default width and character spacing. Enable ligatures and native
+bold and italic styles on desktop. Leave forced synthetic styles and
+**Force theme palette for text** off. On a standard RGB LCD, start with
+ClearType, gamma 1.8 and contrast 0.5. Windows Terminal uses 14 pt at weight
+400. Its [cell height](https://github.com/microsoft/terminal/blob/main/doc/cascadia/profiles.schema.json)
+is relative to the font size, so the 8.1 metrics give about 1.43 em
+(1.32 × 1.08). Bold text retains its Pulse colors.
 
 ### Pulse colors
 
@@ -510,7 +561,7 @@ The fzf defaults respect local `FZF_DEFAULT_OPTS`, `FZF_DEFAULT_OPTS_FILE` and
 
 | Client | Activation |
 | --- | --- |
-| Rex | Choose Merino Dark in Themes and Maple Mono NF CN in Typography. Leave “Force theme palette for text” off where available. |
+| Rex | Choose Merino Dark and the [font for your device](#terminal-fonts). Leave “Force theme palette for text” off where available. |
 | Windows Terminal | Reopen after applying. The Windows Terminal fallback retains its old schemes. |
 | Codex | Run `/theme` and choose Pulse for fenced code and diffs. |
 | Claude Code | macOS and Linux select Pulse in `settings.json`. On Windows, choose Pulse in `/theme` or use the settings below. |

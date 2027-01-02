@@ -7,7 +7,7 @@
   {{- printf "%-18s %-11s %-9s %s\n" $pkg "-" (ternary "yes" "no" (not (empty (lookPath $cmd)))) $cmd -}}
 {{- end -}}
 {{- printf "\n%-18s %s\n" "OWNER" "PLUGINS / COMPONENTS" -}}
-{{- printf "%-18s %s\n" "terminal" "Maple Mono NF CN" -}}
+{{- printf "%-18s %s\n" "terminal" "Maple Mono NF CN VF" -}}
 {{- printf "%-18s %s\n" "git" "Git LFS filter" -}}
 {{- if eq .chezmoi.os "windows" -}}
   {{- printf "%-18s %s\n" "powershell" "PSReadLine, PSFzf" -}}

@@ -12,6 +12,7 @@ import tarfile
 import tempfile
 import tomllib
 import unittest
+import zipfile
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -57,6 +58,58 @@ class InstallerTests(unittest.TestCase):
     def test_full_dry_run_does_not_write_or_download(self):
         self.run_install("--dry-run")
         self.assertEqual(list(self.user_dir.iterdir()), [])
+
+    def test_font_modes(self):
+        self.env.update(DISPLAY="", WAYLAND_DISPLAY="")
+        self.assertIn("headless", self.run_install(code="OS=linux; install_nerd_font").stdout)
+        self.assertIn("Maple Mono", self.run_install("--dry-run", "--fonts-only").stdout)
+        self.run_install(code="OS=macos; NO_FONTS=true; install_nerd_font")
+        for mode in ("--links-only", "--plugins-only", "--no-fonts"):
+            self.assertEqual(self.run_install("--fonts-only", mode, success=False).returncode, 2)
+        self.assertEqual(list(self.user_dir.iterdir()), [])
+
+    @unittest.skipUnless(shutil.which("jq") and shutil.which("unzip"), "requires jq and unzip")
+    def test_font_upgrade_verification_and_rollback(self):
+        manifest = self.repo / "install/packages/maple-mono.json"
+        spec = json.loads(manifest.read_text())
+        archive = self.root / spec["archive"]
+        with zipfile.ZipFile(archive, "w") as package:
+            for name in spec["files"]:
+                package.writestr(name, name.encode())
+                spec["files"][name] = hashlib.sha256(name.encode()).hexdigest()
+        spec["sha256"] = hashlib.sha256(archive.read_bytes()).hexdigest()
+        self.env.update(ARCHIVE=str(archive), XDG_STATE_HOME=str(self.root / "state"))
+        (self.bin / "curl").write_text('#!/bin/sh\n/bin/cp "$ARCHIVE" "$4"\n')
+        fonts = self.user_dir / "Library/Fonts"
+        fonts.mkdir(parents=True)
+        legacy = fonts / "MapleMono-NF-CN-Regular.ttf"
+        other = fonts / "MapleMono-NF-CN-Custom.ttf"
+        legacy.write_text("old")
+        other.write_text("custom")
+        code = "OS=macos; install_nerd_font"
+        failed = self.run_install(code=code, success=False)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("checksum mismatch", failed.stdout)
+        self.assertEqual(legacy.read_text(), "old")
+        manifest.write_text(json.dumps(spec))
+        # Fail the second copy after moving the previous static face.
+        failed = self.run_install(code='cp() { [[ $1 != *Italic* ]] && /bin/cp "$@"; }; ' + code, success=False)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertEqual(legacy.read_text(), "old")
+        self.assertEqual(set(fonts.iterdir()), {legacy, other})
+        self.run_install(code=code)
+        self.assertFalse(legacy.exists())
+        self.assertEqual(other.read_text(), "custom")
+        saved, = (self.root / "state/dotfiles/fonts").glob("*/" + legacy.name)
+        self.assertEqual(saved.read_text(), "old")
+        for name in spec["files"]:
+            self.assertEqual((fonts / name).read_text(), name)
+        italic = "MapleMono-NF-CN-Italic[wght].ttf"
+        (fonts / italic).write_text("corrupt")
+        self.run_install(code=code)
+        self.assertEqual((fonts / italic).read_text(), italic)
+        (self.bin / "curl").write_text("#!/bin/sh\nexit 98\n")
+        self.assertIn("Already verified", self.run_install(code=code).stdout)
 
     def test_links_dry_run_does_not_write(self):
         self.run_install("--links-only", "-n")

@@ -1,0 +1,10 @@
+{
+  "version": "8.1",
+  "archive": "MapleMono-NF-CN-VF.zip",
+  "sha256": "433984a787ce7319954c395a14c89d1f969adfdf79e3c18be9d80a695a72e702",
+  "files": {
+    "MapleMono-NF-CN[wght].ttf": "5a4eef6cd821fc29c935818fefceaf598929db5ad00c086b0518b92769693d3d",
+    "MapleMono-NF-CN-Italic[wght].ttf": "882b556e7c307fccf629bc146253e35a975d7de63895b9947a124c2f43a560c2"
+  },
+  "legacy": "^MapleMono-NF-CN-(Regular|Italic|(Thin|ExtraLight|Light|Medium|SemiBold|Bold|ExtraBold)(Italic)?)\\.ttf$"
+}

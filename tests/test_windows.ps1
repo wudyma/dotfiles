@@ -16,6 +16,60 @@ try {
     Main
     Assert (-not (Test-Path -LiteralPath $env:USERPROFILE)) 'full dry run created profile files'
 
+    & {
+        # Use a local archive and an in-memory HKCU font key on every platform.
+        $root = Join-Path $testRoot 'font upgrade'
+        $local = $env:LOCALAPPDATA
+        $env:LOCALAPPDATA = Join-Path $root 'local'
+        try {
+            $src = Join-Path $PSScriptRoot '../install'
+            $spec = Get-Content -Raw (Join-Path $src 'packages/maple-mono.json') | ConvertFrom-Json -AsHashtable
+            New-Item -ItemType Directory -Path "$root/packages","$root/faces" -Force | Out-Null
+            Copy-Item -LiteralPath "$src/install.ps1" -Destination $root
+            . "$root/install.ps1"
+            $zip = Join-Path $root $spec.archive
+            foreach ($name in @($spec.files.Keys)) {
+                $file = Join-Path "$root/faces" $name
+                Set-Content -LiteralPath $file -Value $name
+                $spec.files[$name] = (Get-FileHash -LiteralPath $file).Hash
+            }
+            [IO.Compression.ZipFile]::CreateFromDirectory("$root/faces", $zip)
+            $spec.sha256 = (Get-FileHash -LiteralPath $zip).Hash
+            $spec | ConvertTo-Json | Set-Content "$root/packages/maple-mono.json"
+            $dir = Join-Path $env:LOCALAPPDATA 'Microsoft/Windows/Fonts'
+            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+            $static = Join-Path $dir 'MapleMono-NF-CN-Bold.ttf'
+            Set-Content $static 'static'
+            $store = [pscustomobject]@{ Values = @{old = $static; other = 'unrelated.ttf'}; FailWrite = $true }
+            $store | Add-Member ScriptMethod GetValueNames { @($this.Values.Keys) }
+            $store | Add-Member ScriptMethod GetValue { param($n) $this.Values[$n] }
+            $store | Add-Member ScriptMethod SetValue {
+                param($n,$v)
+                if ($this.FailWrite -and $n -like '*Italic*') { throw 'simulated registration error' }
+                $this.Values[$n] = $v
+            }
+            $store | Add-Member ScriptMethod DeleteValue { param($n) $this.Values.Remove($n) }
+            $store | Add-Member ScriptMethod Dispose {}
+            function Open-UserFontKey { $store }
+            function Invoke-WebRequest($Uri, $OutFile) { Copy-Item -LiteralPath "$root/$($spec.archive)" -Destination $OutFile }
+            $failed = $false
+            try { Install-NerdFont } catch { $failed = $_.Exception.Message -match 'simulated registration error' }
+            Assert ($failed -and $store.Values.old -eq $static -and $store.Values.Count -eq 2) 'registry rollback'
+            Assert ((Test-Path $static) -and @(Get-ChildItem $dir).Count -eq 1) 'font file rollback'
+            $store.FailWrite = $false
+            Install-NerdFont
+            Assert (!(Test-Path $static) -and !$store.Values.old -and $store.Values.other) 'static font migration'
+            Assert (Test-Path "$env:LOCALAPPDATA/dotfiles/font-backups/*/MapleMono-NF-CN-Bold.ttf") 'missing backup'
+            function Invoke-WebRequest { throw 'downloaded an installed font again' }
+            $store.Values.Remove('MapleMono-NF-CN[wght].ttf')
+            Install-NerdFont
+            foreach ($name in $spec.files.Keys) {
+                Assert ($store.Values[$name] -eq (Join-Path $dir $name)) 'font registration'
+                Assert ((Get-FileHash -LiteralPath $store.Values[$name]).Hash -eq $spec.files[$name]) 'font digest'
+            }
+        } finally { $env:LOCALAPPDATA = $local }
+    }
+
     $LinksOnly = $true
     $preview = Main 6>&1 | Out-String
     Assert ($preview -notmatch 'winget install|PSGallery') 'links-only installs tools'
