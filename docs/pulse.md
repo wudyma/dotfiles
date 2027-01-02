@@ -24,7 +24,26 @@ is relative to the font size, so the 8.1 metrics give about 1.43 em
 
 ### Upgrade fonts
 
-Run the command for the client computer from the repository root.
+Run these commands on the **computer running Rex**. They work from any
+directory in Fish, Zsh and PowerShell after applying the shell configuration.
+
+| Command | Action |
+| --- | --- |
+| `cm fonts` | Verify both user font files offline and check for old static faces. On Windows, check the user registry entries too. |
+| `cm fonts --check` | Also compare the repository pin with the latest GitHub release using the authenticated `gh` CLI. |
+| `cm fonts --update` | Install or repair the version pinned in the local checkout. Reopen Rex after an upgrade. |
+
+The local version appears only when both files match the pinned SHA-256
+hashes. A mismatch can mean a different release or a damaged file.
+`cm tools --check` includes the same offline status. Neither check changes
+fonts or the repository.
+
+If the upstream release is newer, first review the release and update the
+[manifest](../install/packages/maple-mono.json) with the version, archive
+digest and both file digests. Once that change reaches the client checkout,
+run `cm fonts --update`. The command leaves Git and other tools untouched.
+
+Without the shell shortcuts, run the installer from the repository root.
 
 **macOS and Linux**
 
@@ -40,12 +59,11 @@ pwsh -NoProfile -File .\install\install.ps1 -FontsOnly
 
 The Unix command uses `jq`, `curl`, `unzip` and `sha256sum` or `shasum`.
 Full setup installs fonts on macOS, Windows and Linux desktops. Use
-`--no-fonts` or `-NoFonts` to skip them. On Linux, `--fonts-only` also works
-without `DISPLAY` or `WAYLAND_DISPLAY`. Running `chezmoi apply` alone leaves
-the installed fonts unchanged.
+`--no-fonts` or `-NoFonts` to skip them. On Linux, `cm fonts --update` and
+`--fonts-only` also work without `DISPLAY` or `WAYLAND_DISPLAY`.
+Running `chezmoi apply` alone leaves the installed fonts unchanged.
 
-Both installers use the [8.1 manifest](../install/packages/maple-mono.json).
-They verify the [official archive](https://github.com/subframe7536/maple-font/releases/tag/v8.1)
+Both installers verify the [official archive](https://github.com/subframe7536/maple-font/releases)
 and both variable faces with SHA-256 before replacing fonts. Matching files
 skip the download.
 

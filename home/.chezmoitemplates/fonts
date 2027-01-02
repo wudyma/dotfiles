@@ -1,0 +1,91 @@
+{{- /* Shared, read-only status for cm fonts and cm tools --check. */ -}}
+{{- $mode := get . "fontsMode" -}}
+{{- $spec := include (joinPath .chezmoi.config.sourceDir "install/packages/maple-mono.json") | mustFromJson -}}
+{{- if ne (len $spec.files) 2 }}{{ fail "Invalid Maple Mono font manifest" }}{{ end -}}
+{{- $os := .chezmoi.os -}}
+{{- $dir := joinPath .chezmoi.destDir ".local/share/fonts" -}}
+{{- if eq $os "darwin" -}}
+  {{- $dir = joinPath .chezmoi.destDir "Library/Fonts" -}}
+{{- else if eq $os "windows" -}}
+  {{- $local := env "LOCALAPPDATA" | default (joinPath .chezmoi.destDir "AppData/Local") -}}
+  {{- $dir = joinPath $local "Microsoft/Windows/Fonts" -}}
+{{- end -}}
+
+{{- $issues := list -}}
+{{- $missing := 0 -}}
+{{- $blocked := false -}}
+{{- range $name, $digest := $spec.files -}}
+  {{- $path := joinPath $dir $name -}}
+  {{- $file := lstat $path -}}
+  {{- if not $file -}}
+    {{- $missing = add1 $missing -}}
+    {{- $issues = append $issues (printf "missing %s" $name) -}}
+  {{- else if ne $file.type "file" -}}
+    {{- $blocked = true -}}
+    {{- $issues = append $issues (printf "not a regular file: %s" $name) -}}
+  {{- else if ne (include $path | sha256sum) (lower $digest) -}}
+    {{- $issues = append $issues (printf "checksum mismatch: %s" $name) -}}
+  {{- end -}}
+{{- end -}}
+{{- $version := "" -}}
+{{- $absent := eq (int $missing) (len $spec.files) -}}
+{{- if not $issues -}}
+  {{- $version = $spec.version -}}
+  {{- if eq $os "windows" -}}
+    {{- if lookPath "pwsh" -}}
+      {{- $query := include ".chezmoitemplates/inventory/font-registrations.ps1" -}}
+      {{- $registered := output "pwsh" "-NoProfile" "-NonInteractive" "-Command" $query | replace "\r" "" | splitList "\n" -}}
+      {{- range $name, $_ := $spec.files -}}
+        {{- if not (has $name $registered) }}{{ $issues = append $issues (printf "unregistered %s" $name) }}{{ end -}}
+      {{- end -}}
+    {{- else -}}
+      {{- $blocked = true -}}
+      {{- $issues = append $issues "registration unchecked (needs pwsh)" -}}
+    {{- end -}}
+  {{- end -}}
+{{- else if $absent -}}
+  {{- $issues = list "missing" -}}
+{{- end -}}
+{{- $legacy := list -}}
+{{- range glob (joinPath $dir "MapleMono-NF-CN-*.ttf") -}}
+  {{- $name := base (replace "\\" "/" .) -}}
+  {{- if regexMatch $spec.legacy $name -}}
+    {{- $legacy = append $legacy $name -}}
+    {{- if ne (lstat .).type "file" }}{{ $blocked = true }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- $state := "enabled" -}}
+{{- if $legacy -}}
+  {{- $issues = append $issues (printf "legacy faces: %d" (len $legacy)) -}}
+{{- else if and $absent (eq $os "linux") (not (or (env "DISPLAY") (env "WAYLAND_DISPLAY"))) -}}
+  {{- $state = "skipped" -}}
+  {{- $issues = list "headless" -}}
+{{- end -}}
+{{- $health := join ", " $issues | default "verified" -}}
+{{- if eq $mode "summary" -}}
+  {{- printf "\n%-18s %-11s %-9s %s\n" "FONT" "CONFIG" "VERSION" "HEALTH" -}}
+  {{- printf "%-18s %-11s %-9s %s\n" "maple-mono" $state ($version | default "-") $health -}}
+{{- else -}}
+  {{- printf "Maple Mono NF CN VF · pinned %s\n" $spec.version -}}
+  {{- if eq $state "skipped" -}}
+    {{- printf "Local     skipped (headless Linux) · check fonts on the Rex client\n" -}}
+  {{- else -}}
+    {{- if $version }}{{ $health = printf "%s · %s" $version $health }}{{ end -}}
+    {{- printf "Local     %s\n" $health -}}
+    {{- printf "Directory %s\n" $dir -}}
+    {{- range $legacy }}{{ printf "Legacy    %s\n" . }}{{ end -}}
+    {{- if and $issues (not $blocked) }}{{ printf "Repair    cm fonts --update\n" }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- if eq $mode "check" -}}
+  {{- if not (lookPath "gh") }}{{ fail "cm fonts --check requires the GitHub CLI (gh)" }}{{ end -}}
+  {{- $tag := output "gh" "release" "view" "--repo" "github.com/subframe7536/maple-font" "--json" "tagName" "--jq" ".tagName" | trim -}}
+  {{- if not (regexMatch "^v?[0-9]+([.][0-9]+){1,2}$" $tag) }}{{ fail "Unexpected Maple Mono release tag" }}{{ end -}}
+  {{- $comparison := "matches pin" -}}
+  {{- if semverCompare (printf ">%s" $spec.version) $tag -}}
+    {{- $comparison = "newer than pin" -}}
+  {{- else if semverCompare (printf "<%s" $spec.version) $tag -}}
+    {{- $comparison = "older than pin" -}}
+  {{- end -}}
+  {{- printf "Upstream  %s · %s\n" $tag $comparison -}}
+{{- end -}}

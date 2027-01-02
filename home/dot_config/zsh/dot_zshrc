@@ -67,6 +67,16 @@ function cm() {
             'tools --check') chezmoi execute-template '{{ template "tools" (set . "toolsMode" "check") }}' ;;
             *) print -u2 'Usage: cm tools [--all | --check]'; return 2 ;;
         esac
+    elif [[ $1 == fonts ]]; then
+        case "$*" in
+            fonts) chezmoi execute-template '{{ template "fonts" . }}' ;;
+            'fonts --check') chezmoi execute-template '{{ template "fonts" (set . "fontsMode" "check") }}' ;;
+            'fonts --update')
+                local repo
+                repo=$(chezmoi execute-template '{{ .chezmoi.config.sourceDir }}') || return
+                bash "$repo/install/install.sh" --fonts-only ;;
+            *) print -u2 'Usage: cm fonts [--check | --update]'; return 2 ;;
+        esac
     elif [[ $1 == diff && $(chezmoi execute-template '{{ template "cm-diff" . }}') == plain ]]; then
         chezmoi --no-pager "$@"
     else

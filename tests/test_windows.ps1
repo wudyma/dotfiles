@@ -140,7 +140,7 @@ $dotfilesDisabled = @('git','bat','eza','nvim','claude','starship')
         function chezmoi {
             $script:CmArguments = @($args)
             $global:LASTEXITCODE = 0
-            if ($args[0] -eq 'git') { $checkout }
+            if ($args[0] -eq 'git' -or $args[1] -match 'config.sourceDir') { $checkout }
         }
         $checkout = 'repo with spaces'
         function lazygit { $script:LazyArguments = @($args) }
@@ -179,6 +179,19 @@ $dotfilesDisabled = @('git','bat','eza','nvim','claude','starship')
         foreach ($mode in 'all','check') {
             cm tools "--$mode"
             Assert ($script:CmArguments[1] -match "toolsMode.*$mode") "cm tools --$mode missing"
+        }
+        cm fonts
+        Assert ($script:CmArguments[1] -match 'template .fonts. [.]') 'cm fonts missing'
+        cm fonts --check
+        Assert ($script:CmArguments[1] -match 'fontsMode.*check') 'cm fonts --check missing'
+        & {
+            function pwsh { $script:FontArguments = @($args) }
+            cm fonts --update
+            $installer = Join-Path $checkout 'install/install.ps1'
+            Assert (($script:FontArguments -join '|') -eq "-NoProfile|-File|$installer|-FontsOnly") 'cm fonts --update changed arguments'
+            $rejected = $false
+            try { cm fonts --update --check } catch { $rejected = $_ -match 'Usage: cm fonts' }
+            Assert $rejected 'accepted mixed font options'
         }
         cm diff 'some file'
         Assert (($script:CmArguments -join '|') -eq 'diff|some file') 'cm arguments changed'

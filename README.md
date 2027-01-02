@@ -48,7 +48,8 @@ Open a new terminal after setup. In Fish, Zsh and PowerShell, `cm` runs chezmoi.
 | --- | --- |
 | `cm tools` | List managed tools, their status and paths |
 | `cm tools --all` | Include packages, plugins and language tools |
-| `cm tools --check` | Check dependencies, Git integrations, the Neovim lockfile and leftover files |
+| `cm tools --check` | Check dependencies, fonts, Git integrations, the Neovim lockfile and leftover files |
+| `cm fonts` | [Verify, check for updates or repair Maple Mono](docs/pulse.md#upgrade-fonts) |
 | `cm status` · `cm diff` | Review pending changes |
 | `cm apply` · `cm verify` | Deploy changes, then check the result |
 | `cmg` | Open the dotfiles repository in Lazygit |

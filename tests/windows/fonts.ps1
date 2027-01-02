@@ -71,6 +71,18 @@
             Assert ($store.Values[$name] -eq (Join-Path $dir $name)) 'font registration'
             Assert ((Get-FileHash -LiteralPath $store.Values[$name]).Hash -eq $spec.files[$name]) 'font digest'
         }
+        & {
+            function Get-Item($LiteralPath) {
+                Assert ($LiteralPath -eq 'HKCU:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts') 'font registry path'
+                $store
+            }
+            $query = Join-Path $PSScriptRoot '../../home/.chezmoitemplates/inventory/font-registrations.ps1'
+            $registered = @(& $query)
+            Assert ($registered.Count -eq 2) 'expected two user font registrations'
+            foreach ($name in $spec.files.Keys) { Assert ($name -in $registered) 'missing registered face' }
+            $store.Values[$name] = 'elsewhere.ttf'
+            Assert ($name -notin @(& $query)) 'accepted a registration in a different folder'
+        }
     } finally { $env:LOCALAPPDATA = $local }
 }
 

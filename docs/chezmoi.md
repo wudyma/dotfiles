@@ -102,6 +102,8 @@ a GUI may have no command on PATH.
 
 `cm tools --check` checks managed paths and dependencies, including Git LFS
 and Mason's Tree-sitter. Only this mode runs read-only Git and ghq queries.
+The **FONT** section shares the offline checks from [`cm fonts`](pulse.md#upgrade-fonts).
+Headless Linux reports `skipped` when there are no managed fonts to check.
 
 | Result | What to check |
 | --- | --- |

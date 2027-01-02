@@ -12,6 +12,17 @@ function cm {
             'tools --check' { chezmoi execute-template '{{ template `tools` (set . `toolsMode` `check`) }}' }
             default { throw 'Usage: cm tools [--all | --check]' }
         }
+    } elseif ($args[0] -eq 'fonts') {
+        switch ($args -join ' ') {
+            'fonts'         { chezmoi execute-template '{{ template `fonts` . }}' }
+            'fonts --check' { chezmoi execute-template '{{ template `fonts` (set . `fontsMode` `check`) }}' }
+            'fonts --update' {
+                $repo = chezmoi execute-template '{{ .chezmoi.config.sourceDir }}'
+                if ($LASTEXITCODE -ne 0 -or !$repo) { throw 'Cannot resolve the chezmoi source directory' }
+                pwsh -NoProfile -File (Join-Path $repo 'install/install.ps1') -FontsOnly
+            }
+            default { throw 'Usage: cm fonts [--check | --update]' }
+        }
     } elseif ($args[0] -eq 'diff' -and (chezmoi execute-template '{{ template `cm-diff` . }}') -eq 'plain') {
         chezmoi --no-pager @args
     } else {

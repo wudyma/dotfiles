@@ -60,6 +60,19 @@ function cm --wraps chezmoi
                 echo 'Usage: cm tools [--all | --check]' >&2
                 return 2
         end
+    else if test "$argv[1]" = fonts
+        switch "$argv"
+            case fonts
+                chezmoi execute-template '{{ template "fonts" . }}'
+            case 'fonts --check'
+                chezmoi execute-template '{{ template "fonts" (set . "fontsMode" "check") }}'
+            case 'fonts --update'
+                set -l repo (chezmoi execute-template '{{ .chezmoi.config.sourceDir }}'); or return
+                bash "$repo/install/install.sh" --fonts-only
+            case '*'
+                echo 'Usage: cm fonts [--check | --update]' >&2
+                return 2
+        end
     else if test "$argv[1]" = diff; and test "$(chezmoi execute-template '{{ template "cm-diff" . }}')" = plain
         chezmoi --no-pager $argv
     else
@@ -69,6 +82,9 @@ end
 complete -c cm -n __fish_use_subcommand -a tools -d 'List dotfiles tools and configuration paths'
 complete -c cm -n '__fish_seen_subcommand_from tools' -l all -d 'Include packages and plugins'
 complete -c cm -n '__fish_seen_subcommand_from tools' -l check -d 'Check deployed files and dependencies'
+complete -c cm -n __fish_use_subcommand -a fonts -d 'Verify the terminal font'
+complete -c cm -n '__fish_seen_subcommand_from fonts' -l check -d 'Compare the pinned version with GitHub'
+complete -c cm -n '__fish_seen_subcommand_from fonts' -l update -d 'Install or repair the pinned font'
 function cmg --wraps lazygit --description 'Open the chezmoi repository in Lazygit'
     set -l repo (chezmoi git -- rev-parse --show-toplevel); or return
     lazygit -p "$repo" $argv

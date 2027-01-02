@@ -15,9 +15,15 @@ class IntegrationTests(ShellFixture):
     def test_chezmoi_shortcuts(self):
         for name in ('starship', 'zoxide'):
             (self.bin / name).unlink()
+        installer = self.root / 'my dots/install/install.sh'
+        installer.parent.mkdir(parents=True)
+        installer.write_text('echo "install $*"\n')
         for name, body in {
             'chezmoi': 'case "$*" in\n'
                        '  status) echo status ;;\n'
+                       '  *config.sourceDir*) echo "$HOME/my dots" ;;\n'
+                       '  *fontsMode*check*) echo upstream ;;\n'
+                       '  *fonts*) echo local ;;\n'
                        '  execute-template*) echo inventory ;;\n'
                        '  "git -- rev-parse --show-toplevel") echo "$HOME/my dots" ;;\n'
                        '  *) exit 1 ;;\nesac\n',
@@ -31,9 +37,21 @@ class IntegrationTests(ShellFixture):
             ('zsh', 'source "$ZDOTDIR/.zshrc"'),
         ):
             with self.subTest(shell=shell):
-                result = self.run_shell(shell, startup + "\ncm status\ncm tools\ncm tools --all\ncm tools --check\ncmg log", interactive=True)
+                result = self.run_shell(shell, startup + """
+cm status
+cm tools
+cm tools --all
+cm tools --check
+cm fonts
+cm fonts --check
+cm fonts --update
+cm fonts --update --check
+cmg log
+""", interactive=True)
+                self.assertIn('Usage: cm fonts', result.stderr)
                 self.assertEqual(result.stdout.splitlines(),
-                                 ['status', 'inventory', 'inventory', 'inventory', '-p', str(self.root / 'my dots'), 'log'])
+                                 ['status', 'inventory', 'inventory', 'inventory', 'local', 'upstream',
+                                  'install --fonts-only', '-p', str(self.root / 'my dots'), 'log'])
 
     @unittest.skipUnless(shutil.which('chezmoi') and shutil.which('fzf'), 'requires chezmoi and fzf')
     def test_project_picker(self):
