@@ -17,9 +17,13 @@ class Projects(unittest.TestCase):
         self.home = Path(tmp.name).resolve()
         self.env = dict(HOME=str(self.home), PATH=os.environ['PATH'], TERM='xterm-256color',
                         XDG_CONFIG_HOME=str(self.home / '.config'), XDG_CACHE_HOME=str(self.home / 'cache'),
-                        STARSHIP_CONFIG=str(CONFIG / 'starship.toml'), DOTFILES_NVIM=str(CONFIG / 'nvim'))
+                        STARSHIP_CONFIG=str(self.home / 'starship.toml'), DOTFILES_NVIM=str(CONFIG / 'nvim'))
+        if shutil.which('chezmoi'):
+            Path(self.env['STARSHIP_CONFIG']).write_bytes(subprocess.check_output(
+                ['chezmoi', '--source', str(CONFIG.parents[1]), 'execute-template',
+                 '{{ includeTemplate "dot_config/starship.toml.tmpl" . }}'], env=self.env, cwd=self.home))
 
-    @unittest.skipUnless(shutil.which('starship'), 'requires Starship')
+    @unittest.skipUnless(shutil.which('starship') and shutil.which('chezmoi'), 'requires Starship and chezmoi')
     def test_native_project_markers(self):
         for marker, label in (
             ('uv.lock', 'py'), ('pyproject.toml', 'py'), ('package.json', 'node'),
@@ -43,7 +47,8 @@ class Projects(unittest.TestCase):
                     self.assertNotIn('  node', plain)
                 self.assertNotIn('WARN', result.stderr)
 
-    @unittest.skipUnless(shutil.which('starship') and os.name == 'posix', 'requires Unix Starship')
+    @unittest.skipUnless(shutil.which('starship') and shutil.which('chezmoi') and os.name == 'posix',
+                         'requires Unix Starship and chezmoi')
     def test_python_version_only_reads_metadata(self):
         venv = self.home / '.venv'
         binaries = venv / 'bin'

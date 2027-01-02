@@ -1,0 +1,55 @@
+{{- /* Called only by cm tools --check. Return a list so all problems stay visible. */ -}}
+{{- $ctx := .ctx -}}
+{{- $tool := .tool -}}
+{{- $os := $ctx.chezmoi.os -}}
+{{- $home := $ctx.chezmoi.destDir -}}
+{{- $disabled := get $ctx "disabledTools" | default list -}}
+{{- $issues := list -}}
+{{- $deps := get $ctx.toolDependencies $tool | default list -}}
+{{- if and (eq $tool "remote-preview") (eq $os "linux") }}{{ $deps = list "uv" "pls" "pandoc" }}{{ end -}}
+{{- if and (eq $tool "fzf") (ne $os "windows") (not (has "fish" $disabled)) -}}
+  {{- $deps = list "fd" -}}
+  {{- if not (has "bat" $disabled) }}{{ $deps = append $deps "bat" }}{{ end -}}
+{{- end -}}
+{{- range $deps -}}
+  {{- if lookPath . }}{{ continue }}{{ end -}}
+  {{- if and (eq . "fd") (lookPath "fdfind") }}{{ continue }}{{ end -}}
+  {{- if eq . "tree-sitter" -}}
+    {{- $mason := joinPath (env "XDG_DATA_HOME" | default (joinPath $home ".local/share")) "nvim/mason/bin/tree-sitter" -}}
+    {{- if eq $os "windows" }}{{ $mason = joinPath $home "AppData/Local/nvim-data/mason/bin/tree-sitter.exe" }}{{ end -}}
+    {{- if stat $mason }}{{ continue }}{{ end -}}
+  {{- end -}}
+  {{- /* Git for Windows may bundle LFS in its own exec path. */ -}}
+  {{- if and (eq . "git-lfs") (eq $os "windows") (lookPath "git")
+             (hasPrefix "git-lfs/" (includeTemplate ".chezmoitemplates/inventory/probe" "lfs")) }}{{ continue }}{{ end -}}
+  {{- $issues = append $issues (printf "needs %s" .) -}}
+{{- end -}}
+{{- if eq $tool "ghq" -}}
+  {{- if or (has "fzf" $disabled) (not (lookPath "fzf")) }}{{ $issues = append $issues "picker off (fzf)" }}{{ end -}}
+  {{- if and .found (lookPath "git") -}}
+    {{- $root := replace "\\" "/" (includeTemplate ".chezmoitemplates/inventory/probe" "ghq") -}}
+    {{- if not $root -}}
+      {{- $issues = append $issues "cannot resolve ghq root" -}}
+    {{- else -}}
+      {{- $prefix := printf "%s/" (replace "\\" "/" $home) -}}
+      {{- if hasPrefix $prefix $root }}{{ $root = printf "~/%s" (trimPrefix $prefix $root) }}{{ end -}}
+      {{- $note := ternary " (check ghq.root)" "" (eq $root "~/ghq") -}}
+      {{- $issues = append $issues (printf "root %s%s" $root $note) -}}
+    {{- end -}}
+  {{- end -}}
+{{- else if and (eq $tool "delta") .found (lookPath "git") -}}
+  {{- $pager := includeTemplate ".chezmoitemplates/inventory/probe" "pager" -}}
+  {{- if not (regexMatch "^(.*[/\\\\])?delta([.]exe)?([[:space:]]|$)" $pager) -}}
+    {{- $issues = append $issues "Git pager inactive (check ~/.gitconfig.delta include)" -}}
+  {{- else -}}
+    {{- $issues = append $issues "Git pager active" -}}
+  {{- end -}}
+{{- else if eq $tool "nvim" -}}
+  {{- $lock := joinPath $home ".config/nvim/nvim-pack-lock.json" -}}
+  {{- with lstat $lock -}}
+    {{- if and (eq .type "file") (ne (include $lock) (include "dot_config/nvim/nvim-pack-lock.json")) -}}
+      {{- $issues = append $issues "lockfile modified" -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $issues | toJson -}}

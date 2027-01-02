@@ -1,0 +1,9 @@
+{{- /* Fixed read-only queries. A missing or broken command must not abort the report.
+       Never interpolate configuration or command output into a shell expression. */ -}}
+{{- $commands := dict "ghq" "ghq root" "pager" "git config --global --includes --get core.pager" "lfs" "git lfs version" -}}
+{{- $command := get $commands . -}}
+{{- if and $command (lookPath "cmd.exe") (eq (env "OS") "Windows_NT") -}}
+  {{- output "cmd.exe" "/d" "/c" (printf "%s 2>nul || exit /b 0" $command) | trim -}}
+{{- else if and $command (lookPath "sh") -}}
+  {{- output "sh" "-c" (printf "%s 2>/dev/null || :" $command) | trim -}}
+{{- end -}}

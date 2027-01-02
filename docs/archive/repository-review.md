@@ -1,4 +1,7 @@
-# Repository review
+# Repository review archive
+
+Historical notes. See the [maintenance guide](../maintenance.md) for the current
+layout and validation commands.
 
 ## Neovim lockfile restore — 2027-01-01
 

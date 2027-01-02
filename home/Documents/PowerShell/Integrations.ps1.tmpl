@@ -8,6 +8,6 @@ $dotfilesDisabled = @(
 )
 {{ if not (has "nvim" $off) -}}
 if ($null -eq $env:NVIM_TERMDEFS -and ($env:TERM_PROGRAM -eq 'rex' -or $env:REX_BLOCK -or $env:TERM -eq 'xterm-rex')) {
-    $env:NVIM_TERMDEFS = '{{ include ".chezmoitemplates/nvim-rex.json" | trim }}'
+    $env:NVIM_TERMDEFS = '{{ include ".chezmoitemplates/shell/nvim-rex.json" | trim }}'
 }
 {{ end -}}

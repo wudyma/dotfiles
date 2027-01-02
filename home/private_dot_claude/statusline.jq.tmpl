@@ -1,4 +1,4 @@
-{{- $p := (include "dot_config/starship.toml" | fromToml).palettes.pulse -}}
+{{- $p := .pulse -}}
 # Claude sends one JSON object per refresh. Keep filesystem and Git queries out
 # of the rendering path, including when Claude is running over SSH.
 def clean: (. // "") | gsub("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]"; " ") | gsub("^\\s+|\\s+$"; "");
@@ -32,7 +32,7 @@ def folder($cwd; $wide):
 (.workspace.current_dir // .cwd // $ENV.PWD // "~" | clean) as $cwd |
 (.session_name | clean) as $title |
 (.context_window.used_percentage | if type == "number" then round else null end) as $pct |
-(" · " | paint("{{ template "rgb" $p.line }}")) as $sep |
+(" · " | paint("{{ template "pulse/rgb" $p.line }}")) as $sep |
 ([$ENV.SSH_CONNECTION, $ENV.SSH_TTY, $ENV.SSH_CLIENT, $ENV.REX_BLOCK] |
   any(. != null and . != "") or $ENV.TERM_PROGRAM == "rex") as $remote |
 ($ENV.USER // $ENV.USERNAME | clean) as $user |
@@ -49,11 +49,11 @@ def folder($cwd; $wide):
 (folder($cwd; $wide) | if cells > $space then folder($cwd; false) else . end | fit($space)) as $dir |
 ($room - ($prefix + $hostname + $dir | cells) - 6) as $free |
 [
-  (($name | paint("{{ template "rgb" $p.signal }}")) + ($level | paint("{{ template "rgb" $p.branch }}"))),
-  (($prefix | paint("{{ template "rgb" $p.muted }}")) + ($hostname | paint("{{ template "rgb" $p.warm }}"))
-   + ($dir | paint("{{ template "rgb" $p.path }}"))),
-  ($context | paint(if $pct >= 90 then "{{ template "rgb" $p.alert }}"
-                    elif $pct >= 70 then "{{ template "rgb" $p.warm }}"
-                    else "{{ template "rgb" $p.muted }}" end)),
-  (if $wide and $free >= 8 then $title | fit($free) | paint("{{ template "rgb" $p.comment }}") else "" end)
+  (($name | paint("{{ template "pulse/rgb" $p.signal }}")) + ($level | paint("{{ template "pulse/rgb" $p.branch }}"))),
+  (($prefix | paint("{{ template "pulse/rgb" $p.muted }}")) + ($hostname | paint("{{ template "pulse/rgb" $p.warm }}"))
+   + ($dir | paint("{{ template "pulse/rgb" $p.path }}"))),
+  ($context | paint(if $pct >= 90 then "{{ template "pulse/rgb" $p.alert }}"
+                    elif $pct >= 70 then "{{ template "pulse/rgb" $p.warm }}"
+                    else "{{ template "pulse/rgb" $p.muted }}" end)),
+  (if $wide and $free >= 8 then $title | fit($free) | paint("{{ template "pulse/rgb" $p.comment }}") else "" end)
 ] | map(select(. != "")) | join($sep)

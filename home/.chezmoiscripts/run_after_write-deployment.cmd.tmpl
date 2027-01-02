@@ -1,5 +1,5 @@
 {{- if eq .chezmoi.os "windows" -}}
-{{- with includeTemplate ".chezmoitemplates/record-deployment" . -}}
+{{- with includeTemplate ".chezmoitemplates/deployment/record" . -}}
 @echo off
 setlocal DisableDelayedExpansion
 cd /d "%CHEZMOI_DEST_DIR%" || exit /b 1

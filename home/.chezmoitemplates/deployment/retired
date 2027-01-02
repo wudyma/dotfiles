@@ -1,0 +1,9 @@
+{{- /* Published hashes cover migrations that predate machine-local records. */ -}}
+{{- $retired := include ".chezmoitemplates/deployment/retired-files.json" | mustFromJson -}}
+{{- if eq .chezmoi.os "windows" -}}
+  {{- $retired = pick $retired ".config/starship/starship.seth.toml" "Documents/PowerShell/Project.ps1"
+                     ".config/project-env/project.lua" ".config/project-env/shell.lua" -}}
+{{- else -}}
+  {{- $retired = omit $retired "Documents/PowerShell/Project.ps1" -}}
+{{- end -}}
+{{- $retired | toJson -}}

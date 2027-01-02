@@ -95,7 +95,7 @@ class ViewerTests(unittest.TestCase):
 
     def test_download_cli_and_json_reuse_the_viewer(self):
         url = "http://localhost:9999/secret/"
-        row = dict(url=url, download_url=url + "download", snapshot=False,
+        row = dict(url=url, download_url=url + "download", snapshot=False, minutes=120,
                    files={"preview.txt": str(self.root / "example.txt")})
         file = self.root / "example.txt"
         file.write_text("text")
@@ -109,6 +109,31 @@ class ViewerTests(unittest.TestCase):
                     self.assertEqual(out.getvalue().strip(), row["download_url"])
                 else:
                     self.assertEqual(json.loads(out.getvalue()), row)
+
+    def test_live_reuse_requires_the_same_lifetime(self):
+        file = self.root / "notes.txt"
+        file.write_text("text")
+        files = live.entries(file, [])
+        args = SimpleNamespace(snapshot=False, minutes=5)
+
+        def launch(root, row, minutes):
+            self.assertEqual(row["minutes"], minutes)
+            return dict(row, download_url="download", expires="original")
+
+        with patch.object(live, "launch", side_effect=launch) as start:
+            short = live.start(self.root, files, args, [])
+            self.assertIs(live.start(self.root, files, args, [short]), short)
+            args.minutes = 120
+            long = live.start(self.root, files, args, [short])
+            self.assertEqual(long["minutes"], 120)
+            args.minutes = 5
+            self.assertIs(live.start(self.root, files, args, [long, short]), short)
+            legacy = dict(short)
+            del legacy["minutes"]
+            self.assertIsNot(live.start(self.root, files, args, [legacy]), legacy)
+            args.snapshot = True
+            self.assertTrue(live.start(self.root, files, args, [short])["snapshot"])
+            self.assertEqual(start.call_count, 4)
 
     def test_partial_and_replace(self):
         doc = self.doc(self.pdf)

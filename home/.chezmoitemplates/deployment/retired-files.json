@@ -30,6 +30,9 @@
   ".config/fish/vendor/manifest.json": [
     "dab0018ea6d413f8b56df92c613282296a43b085d11d39c179563f8c0e591833"
   ],
+  ".config/ghostty/config.ghostty": [
+    "ea47a37cfee363563c94aa6db6df60f36011a13aee439f63f12fe11a399c1d37"
+  ],
   ".config/project-env/project.lua": [
     "c0f6130c2d81579c3b9b855739d8025b251ce03023c389471437a4a36e53ebcc",
     "d5997fac3d48fe15fd75f1c1f5f63a837504a9d51b8297616bfbe7bede809495"

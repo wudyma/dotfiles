@@ -11,6 +11,46 @@ local function file_exists(filepath)
 	return stat ~= nil and stat.type == "file"
 end
 
+-- The editable buffer can also be open in a split. Only override its keys
+-- while the package window has focus, including when returning to the float.
+local function package_keys(buf, win)
+	local group = vim.api.nvim_create_augroup("PackageJsonFloat" .. win, {})
+	local saved = {}
+	local function close()
+		vim.api.nvim_win_close(win, false)
+	end
+	local function enter()
+		if vim.api.nvim_get_current_win() ~= win or next(saved) then
+			return
+		end
+		for _, key in ipairs({ "q", "<Esc>" }) do
+			saved[key] = vim.fn.maparg(key, "n", false, true)
+			vim.keymap.set("n", key, close, { buffer = buf, silent = true })
+		end
+	end
+	local function leave()
+		for key, prior in pairs(saved) do
+			if vim.fn.maparg(key, "n", false, true).callback == close then
+				vim.keymap.del("n", key, { buffer = buf })
+				if prior.buffer == 1 then
+					vim.fn.mapset("n", false, prior)
+				end
+			end
+		end
+		saved = {}
+	end
+	vim.api.nvim_create_autocmd({ "WinEnter", "BufEnter" }, { group = group, buffer = buf, callback = enter })
+	vim.api.nvim_create_autocmd({ "WinLeave", "BufLeave" }, { group = group, buffer = buf, callback = leave })
+	vim.api.nvim_create_autocmd("WinClosed", {
+		group = group,
+		pattern = tostring(win),
+		callback = function()
+			vim.api.nvim_del_augroup_by_id(group)
+		end,
+	})
+	enter()
+end
+
 --- Open package.json in a floating window with 80% width and height
 function M.open_package_json()
 	local root = project.root()
@@ -51,13 +91,7 @@ function M.open_package_json()
 	vim.wo[win].winhighlight = "FloatBorder:PulseActiveBorder,CursorLine:PulseSelection"
 	vim.wo[win].cursorline = true
 
-	-- Close on q or <Esc>
-	vim.keymap.set("n", "q", function()
-		vim.api.nvim_win_close(win, true)
-	end, { buffer = buf, silent = true })
-	vim.keymap.set("n", "<Esc>", function()
-		vim.api.nvim_win_close(win, true)
-	end, { buffer = buf, silent = true })
+	package_keys(buf, win)
 end
 
 --- Delete all listed buffers that are not shown in any window

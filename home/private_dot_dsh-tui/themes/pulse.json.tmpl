@@ -1,4 +1,4 @@
-{{- $p := (include "dot_config/starship.toml" | fromToml).palettes.pulse -}}
+{{- $p := .pulse -}}
 {{- /* cursor colors only dsh-tui's painted caret and image focus. */ -}}
 {{- /* dsh-tui uses background for badges and diff*Word for foreground text. */ -}}
 {

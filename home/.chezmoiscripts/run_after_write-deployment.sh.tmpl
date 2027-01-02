@@ -1,5 +1,5 @@
 {{- if ne .chezmoi.os "windows" -}}
-{{- with includeTemplate ".chezmoitemplates/record-deployment" . -}}
+{{- with includeTemplate ".chezmoitemplates/deployment/record" . -}}
 #!/bin/sh
 set -eu
 umask 077

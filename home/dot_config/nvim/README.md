@@ -18,7 +18,9 @@
 | 查看当前文件的格式化器 | `:ConformInfo` |
 | 查询某个快捷键来自哪里 | 例如 `:verbose nmap ;f` |
 
-插件提交记录在仓库跟踪的 `nvim-pack-lock.json`，由 chezmoi 部署到配置目录。新机器首次安装时按锁文件检出对应版本；有意更新插件并执行 `:lua vim.pack.update()` 后，请一并提交锁文件改动。默认加载 20 个插件，Blink 使用 1.x。
+默认加载 20 个插件，Blink 使用 1.x。新机器首次安装时，`vim.pack` 按 chezmoi 部署的 `nvim-pack-lock.json` 检出对应版本。
+
+更新插件后，`cm tools --check` 会标记本机锁文件的变化。先用 `cm diff ~/.config/nvim/nvim-pack-lock.json` 检查差异。确认保留本机版本后，运行 `cm re-add ~/.config/nvim/nvim-pack-lock.json`，再用 `cmg` 审查并提交仓库中的锁文件。Windows 也使用这条路径。
 
 从旧版本升级时，先执行 `cm apply` 并关闭 Neovim。在 dotfiles 仓库运行 `uv run install/cleanup-nvim.py` 预览，再加 `--apply` 将匹配原版本、没有本地源码修改的旧插件及对应服务端移到 `~/.local/state/dotfiles/nvim-retired-*/`。该目录也保留原锁文件。脚本只处理明确列出的项目，保留登录信息。Windows 下如果 Mason 使用了单独的启动脚本，按提示在 Neovim 中执行 `:MasonUninstall copilot-language-server`。
 
@@ -63,7 +65,7 @@ Incline 仅标注分屏中的非活动窗口。Snacks 提供搜索和通知，�
 | 复制带行号的相对路径、绝对路径 | `<leader>yf`、`<leader>yp` |
 | 复制选区、路径和行号范围 | 可视模式下按 `<leader>yc`，也保留 `<leader>cc` |
 | 复制当前文件全部诊断、光标所在的未暂存差异块 | `<leader>yd`、`<leader>yh` |
-| 查看项目的 package.json、清理隐藏缓冲区 | `<leader>j`、`<leader>bd` |
+| 编辑项目的 package.json（浮窗聚焦时按 `q` 或 `Esc` 关闭）、清理隐藏缓冲区 | `<leader>j`、`<leader>bd` |
 
 `Ctrl-a` 全选，`+` 和 `-` 用于数字增减。`x` 使用黑洞寄存器，`<leader>p` 从寄存器 0 粘贴最近复制的内容。
 

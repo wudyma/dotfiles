@@ -1,4 +1,4 @@
-{{- $p := (include "dot_config/starship.toml" | fromToml).palettes.pulse -}}
+{{- $p := .pulse -}}
 {
   "$schema": "https://pi.dev/schemas/theme.schema.json",
   "name": "Pulse",

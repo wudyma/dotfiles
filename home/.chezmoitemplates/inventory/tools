@@ -1,0 +1,99 @@
+{{- $mode := get . "toolsMode" -}}
+{{- $disabled := get . "disabledTools" | default list -}}
+{{- $os := .chezmoi.os -}}
+{{- /* Only inspect file names. Listing tools must never download PDF.js. */ -}}
+{{- $data := dict "chezmoi" (dict "os" $os) "disabledTools" (list) "skipPdfAssets" true
+      "wholeFilesOnly" (has "dsh-tui" $disabled) -}}
+{{- $entries := output .chezmoi.executable "--source" .chezmoi.config.sourceDir
+    "--destination" .chezmoi.destDir "--config" .chezmoi.configFile
+    "--override-data" (toJson $data) "managed" "--include=files,symlinks" "--path-style=all" "--format=json" | mustFromJson -}}
+{{- $files := dict -}}
+{{- range $path, $entry := $entries -}}
+  {{- $_ := set $files (replace "\\" "/" $path) $entry.absolute -}}
+{{- end -}}
+{{- $pdf := ".local/share/remote-preview/pdfjs" -}}
+{{- if and (eq $os "linux") (ne (env "DOTFILES_SKIP_PDFJS") "1") -}}
+  {{- range list "legacy/build/pdf.mjs" "legacy/build/pdf.worker.mjs" -}}
+    {{- $_ := set $files (printf "%s/%s" $pdf .) (joinPath $.chezmoi.destDir $pdf .) -}}
+  {{- end -}}
+{{- end -}}
+{{- $excluded := list -}}
+{{- range $disabled -}}
+  {{- $excluded = concat $excluded (get $.toolPaths . | default list) -}}
+{{- end -}}
+{{- $leftovers := list -}}
+{{- if eq $mode "check" -}}
+  {{- $history := includeTemplate ".chezmoitemplates/deployment/deployed" . | default "{}" | mustFromJson -}}
+  {{- $retired := includeTemplate ".chezmoitemplates/deployment/retired" . | mustFromJson -}}
+  {{- range $path := concat (keys $history) (keys $retired) | uniq | sortAlpha -}}
+    {{- if and (not (hasKey $files $path)) (or (hasKey $retired $path) (includeTemplate ".chezmoitemplates/deployment/eligible" $path))
+               (lstat (joinPath $.chezmoi.destDir $path)) -}}
+      {{- /* Count retained files against their disabled owner, never mark that group clean. */ -}}
+      {{- range $excluded -}}
+        {{- if or (eq . $path) (hasPrefix (printf "%s/" .) $path) -}}
+          {{- $_ := set $files $path (joinPath $.chezmoi.destDir $path) -}}
+          {{- break -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if not (hasKey $files $path) }}{{ $leftovers = append $leftovers $path }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if $mode -}}
+  {{- printf "%-18s %-11s %-9s %s\n" "TOOL" "CONFIG" "ON PATH" (ternary "HEALTH" "INTEGRATION" (eq $mode "check")) -}}
+{{- else -}}
+  {{- printf "%-18s %-11s %s\n" "TOOL" "CONFIG" "PATHS (relative to home)" -}}
+{{- end -}}
+{{- range $tool, $roots := .toolPaths -}}
+  {{- $paths := list -}}
+  {{- $issues := list -}}
+  {{- $state := "enabled" -}}
+  {{- if has $tool $disabled }}{{ $state = "disabled" }}{{ end -}}
+  {{- $cmd := get $.toolCommands $tool | default $tool -}}
+  {{- $found := lookPath $cmd -}}
+  {{- range $root := $roots -}}
+    {{- $matches := false -}}
+    {{- range $path, $absolute := $files -}}
+      {{- if not (or (eq $root $path) (hasPrefix (printf "%s/" $root) $path)) }}{{ continue }}{{ end -}}
+      {{- if eq $state "enabled" -}}
+        {{- $ignored := false -}}
+        {{- range $excluded -}}
+          {{- if or (eq . $path) (hasPrefix (printf "%s/" .) $path) }}{{ $ignored = true }}{{ break }}{{ end -}}
+        {{- end -}}
+        {{- if $ignored }}{{ continue }}{{ end -}}
+      {{- end -}}
+      {{- $matches = true -}}
+      {{- if ne $mode "check" }}{{ break }}{{ end -}}
+      {{- if eq $state "disabled" -}}
+        {{- if lstat $absolute }}{{ $issues = append $issues (printf "remaining %s" $path) }}{{ end -}}
+        {{- continue -}}
+      {{- end -}}
+      {{- if and (not (stat $absolute)) (or (ne $tool "delta") $found) -}}
+        {{- $issues = append $issues (printf "missing %s" $path) -}}
+        {{- break -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if $matches }}{{ $paths = append $paths $root }}{{ end -}}
+  {{- end -}}
+  {{- if and (not $paths) (ne $state "disabled") }}{{ $state = "skipped" }}{{ end -}}
+  {{- if not $mode -}}
+    {{- printf "%-18s %-11s %s\n" $tool $state (join ", " $paths | default "not applicable on this platform") -}}
+    {{- continue -}}
+  {{- end -}}
+  {{- $detail := get $.toolIntegrations $tool | default "-" -}}
+  {{- if eq $mode "check" -}}
+    {{- $detail = join ", " $issues | default (ternary "clean" "-" (eq $state "disabled")) -}}
+    {{- if eq $state "enabled" -}}
+      {{- if not $found }}{{ $issues = append $issues (printf "%s not on PATH" $cmd) }}{{ end -}}
+      {{- $args := dict "ctx" $ "tool" $tool "found" $found -}}
+      {{- $issues = concat $issues (includeTemplate ".chezmoitemplates/inventory/health" $args | mustFromJson) -}}
+      {{- $detail = join ", " $issues | default "ok" -}}
+    {{- end -}}
+  {{- end -}}
+  {{- printf "%-18s %-11s %-9s %s\n" $tool $state (ternary "yes" "no" (not (empty $found))) $detail -}}
+{{- end -}}
+{{- if and $mode (eq $os "windows") }}{{ template "inventory/launcher" . }}{{ end -}}
+{{- range $leftovers -}}
+  {{- printf "%-18s %-11s %-9s remaining %s\n" "retired" "-" "-" . -}}
+{{- end -}}
+{{- if eq $mode "all" }}{{ template "inventory/extras" . }}{{ end -}}

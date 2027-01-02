@@ -1,8 +1,8 @@
-{{- $p := (include "dot_config/starship.toml" | fromToml).palettes.pulse -}}
+{{- $p := .pulse -}}
 #!/bin/sh
 # Fish and Zsh both consume one literal path on stdout.
 if [ -z "${FZF_DEFAULT_OPTS+x}${FZF_DEFAULT_OPTS_FILE+x}${NO_COLOR:-}" ]; then
-    export FZF_DEFAULT_OPTS='{{ template "fzf" $p }}'
+    export FZF_DEFAULT_OPTS='{{ template "pulse/fzf" $p }}'
 fi
 
 # The first record is reserved for the checkout, even when it is outside ghq.

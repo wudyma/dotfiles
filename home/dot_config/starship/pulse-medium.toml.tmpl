@@ -1,4 +1,4 @@
-{{- $pulse := include "dot_config/starship.toml" | fromToml -}}
+{{- $pulse := includeTemplate "dot_config/starship.toml.tmpl" . | fromToml -}}
 {{- /* Drop the path marker but retain enough components to distinguish
       gitlab.com/team/repo from the GitHub shorthand team/repo. */ -}}
 {{- $_ := set $pulse.directory "truncation_symbol" "" -}}

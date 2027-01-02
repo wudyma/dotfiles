@@ -74,7 +74,7 @@ require("snacks").setup({
 		enabled = true,
 		configure = true, -- auto-sets nvim-remote preset & syncs theme
 		config = {
-			-- Reuse the launch pane with Fish. Windows keeps Snacks' default editor.
+			-- Reuse the launch pane on Unix. Windows keeps Snacks' default editor.
 			os = vim.fn.has("win32") == 0 and {
 				edit = lazygit_utils.edit_command(),
 				editAtLine = lazygit_utils.edit_command({ at_line = true }),

@@ -1,5 +1,5 @@
 {{- $off := get . "disabledTools" | default list -}}
-{{ includeTemplate ".chezmoitemplates/shell-header" $off -}}
+{{ includeTemplate ".chezmoitemplates/shell/header" $off -}}
 {{ if not (has "git" $off) -}}
 alias g=git gst='git status' ga='git add' gd='git diff'
 function grt() {
@@ -35,7 +35,7 @@ if [[ -t 1 && ( $TERM_PROGRAM == rex || -n $REX_BLOCK || $TERM == xterm-rex ) &&
 fi
 {{ if not (has "nvim" $off) -}}
 if [[ -z ${NVIM_TERMDEFS+x} && ( $TERM_PROGRAM == rex || -n $REX_BLOCK || $TERM == xterm-rex ) ]]; then
-    export NVIM_TERMDEFS='{{ include ".chezmoitemplates/nvim-rex.json" | trim }}'
+    export NVIM_TERMDEFS='{{ include ".chezmoitemplates/shell/nvim-rex.json" | trim }}'
 fi
 (( $+commands[nvim] )) && alias vim=nvim
 {{ end -}}
@@ -43,9 +43,9 @@ fi
 alias c=claude claude-yolo='claude --dangerously-skip-permissions'
 {{ end -}}
 {{ if not (has "fzf" $off) -}}
-{{- $p := (include "dot_config/starship.toml" | fromToml).palettes.pulse -}}
+{{- $p := .pulse -}}
 if [[ -z ${FZF_DEFAULT_OPTS+x}${FZF_DEFAULT_OPTS_FILE+x}${NO_COLOR:-} ]]; then
-    export FZF_DEFAULT_OPTS='--cycle --layout=reverse --border --height=90% --preview-window=wrap {{ includeTemplate ".chezmoitemplates/fzf" $p }}'
+    export FZF_DEFAULT_OPTS='--cycle --layout=reverse --border --height=90% --preview-window=wrap {{ includeTemplate ".chezmoitemplates/pulse/fzf" $p }}'
 fi
 [[ ! -f "$ZDOTDIR/fzf.zsh" ]] || source "$ZDOTDIR/fzf.zsh"
 {{ end -}}

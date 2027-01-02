@@ -1,8 +1,12 @@
 {{- /* run_after sees the files actually applied. Never record edits, skipped
        conflicts or symlinks as a new baseline. PDF.js has its own verifier. */ -}}
-{{- $previous := includeTemplate ".chezmoitemplates/deployed" . -}}
+{{- $previous := includeTemplate ".chezmoitemplates/deployment/deployed" . -}}
 {{- if $previous -}}
   {{- $hashes := $previous | mustFromJson -}}
+  {{- /* Drop records once the original is gone. Recreating a file later is a local edit. */ -}}
+  {{- range $path := keys $hashes -}}
+    {{- if not (lstat (joinPath $.chezmoi.destDir $path)) }}{{ $_ := unset $hashes $path }}{{ end -}}
+  {{- end -}}
   {{- $data := dict "chezmoi" (dict "os" .chezmoi.os) "disabledTools" (get . "disabledTools" | default list)
         "skipPdfAssets" true "wholeFilesOnly" true -}}
   {{- $targets := output .chezmoi.executable "--source" .chezmoi.config.sourceDir

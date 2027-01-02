@@ -348,9 +348,11 @@ def start(root, files, args, active):
         raise ValueError("Run chezmoi apply to install PDF.js, then preview --doctor")
     mapping = {name: str(p) for name, p in files.items()}
     for row in active:
-        if not args.snapshot and not row["snapshot"] and row.get("files") == mapping and row.get("download_url"):
+        if (not args.snapshot and not row["snapshot"] and row.get("files") == mapping
+                and row.get("minutes") == args.minutes and row.get("download_url")):
             return row
-    return launch(root, dict(files=mapping, file=str(files[main]), snapshot=args.snapshot), args.minutes)
+    return launch(root, dict(files=mapping, file=str(files[main]), snapshot=args.snapshot,
+                             minutes=args.minutes), args.minutes)
 
 
 def launch(root, row, minutes):

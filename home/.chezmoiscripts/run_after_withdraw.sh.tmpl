@@ -1,5 +1,5 @@
 {{- if ne .chezmoi.os "windows" -}}
-{{- $plan := includeTemplate ".chezmoitemplates/withdraw.json.tmpl" . | fromJson -}}
+{{- $plan := includeTemplate ".chezmoitemplates/deployment/withdraw.json.tmpl" . | fromJson -}}
 {{- $pdf := ".local/share/remote-preview/pdfjs" -}}
 {{- $removePdf := and (eq .chezmoi.os "linux") (has "remote-preview" (get . "disabledTools" | default list))
                       (lstat (joinPath .chezmoi.destDir $pdf)) -}}

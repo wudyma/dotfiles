@@ -1,4 +1,4 @@
-{{- $p := (include "dot_config/starship.toml" | fromToml).palettes.pulse -}}
+{{- $p := .pulse -}}
 [mgr]
 cwd = { fg = "{{ $p.path }}", bold = true }
 find_keyword = { fg = "{{ $p.path }}", underline = true }

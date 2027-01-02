@@ -1,0 +1,6 @@
+{{- /* Old records never authorize changes to machine settings, credentials or caches.
+       Only config trees with whole-file ownership may reclaim a retired path. */ -}}
+{{- if and (regexMatch "^([.]config/|Documents/PowerShell/|AppData/Roaming/(bat|eza|yazi)/|AppData/Local/lazygit/|Library/Application Support/lazygit/|[.]agents/skills/remote-preview/)" .)
+           (not (regexMatch "(^|/)(config-local[.]fish|fish_variables|local[.]zsh|local[.]lua|Profile[.]local[.]ps1|lazyvim[.]json|nvim[.]log|__pycache__|flavors)(/|$)" .)) -}}
+yes
+{{- end -}}

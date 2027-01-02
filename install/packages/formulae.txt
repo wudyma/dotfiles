@@ -1,5 +1,6 @@
 fish
 git
+git-lfs
 neovim
 tree-sitter-cli
 selene

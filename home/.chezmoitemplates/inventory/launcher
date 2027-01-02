@@ -1,0 +1,27 @@
+{{- /* The optional WinGet fallback is independent of the Codex theme.
+       Inspect the generated delegate without running it. */ -}}
+{{- $local := joinPath .chezmoi.destDir "AppData/Local" -}}
+{{- $bin := joinPath $local "dotfiles/bin" -}}
+{{- $target := joinPath $bin "codex-winget.cmd" -}}
+{{- $shim := joinPath $bin "codex.cmd" -}}
+{{- if or (lstat $target) (lstat $shim) -}}
+  {{- $detail := "WinGet fallback (installer)" -}}
+  {{- if eq .toolsMode "check" -}}
+    {{- $delegate := lstat $target -}}
+    {{- if not (stat $shim) -}}
+      {{- $detail = "missing codex.cmd" -}}
+    {{- else if or (not $delegate) (ne $delegate.type "file") -}}
+      {{- $detail = "missing or invalid codex-winget.cmd" -}}
+    {{- else -}}
+      {{- $line := replace "\\" "/" (trim (include $target)) -}}
+      {{- $pattern := "^@\"(%LOCALAPPDATA%/Microsoft|%ProgramFiles%)/WinGet/(Links/codex[.]exe|Packages/OpenAI[.]Codex_[a-zA-Z0-9_.-]+/codex(-(aarch64|x86_64)-pc-windows-msvc)?[.]exe)\" %[*]$" -}}
+      {{- $detail = "check custom codex-winget.cmd" -}}
+      {{- if regexMatch $pattern $line -}}
+        {{- $exe := trimSuffix "\" %*" (trimPrefix "@\"" $line) -}}
+        {{- $exe = replace "%LOCALAPPDATA%" $local (replace "%ProgramFiles%" (env "ProgramFiles") $exe) -}}
+        {{- $detail = ternary "ok" "missing WinGet target (run -LinksOnly)" (not (empty (stat $exe))) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- printf "%-18s %-11s %-9s %s\n" "codex.cmd" "installer" "-" $detail -}}
+{{- end -}}

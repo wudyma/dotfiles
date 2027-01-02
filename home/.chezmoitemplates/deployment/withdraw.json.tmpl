@@ -3,7 +3,7 @@
   {{- $roots = concat $roots (get $.toolPaths $tool | default list) -}}
 {{- end -}}
 {{- $plan := dict -}}
-{{- $deployed := includeTemplate ".chezmoitemplates/deployed" . | default "{}" | mustFromJson -}}
+{{- $deployed := includeTemplate ".chezmoitemplates/deployment/deployed" . | default "{}" | mustFromJson -}}
 {{- /* Older checkouts deployed these four files directly under HOME. Match only
        the published contents (304dd69 and 65d8e48), even if Zsh stays enabled. */ -}}
 {{- if ne .chezmoi.os "windows" -}}
@@ -25,14 +25,7 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- /* Only withdraw unchanged files from the previous shell layout. */ -}}
-{{- $retired := include ".chezmoitemplates/retired-shell-files.json" | fromJson -}}
-{{- if eq .chezmoi.os "windows" -}}
-  {{- $retired = pick $retired ".config/starship/starship.seth.toml" "Documents/PowerShell/Project.ps1"
-                     ".config/project-env/project.lua" ".config/project-env/shell.lua" -}}
-{{- else -}}
-  {{- $retired = omit $retired "Documents/PowerShell/Project.ps1" -}}
-{{- end -}}
+{{- $retired := includeTemplate ".chezmoitemplates/deployment/retired" . | mustFromJson -}}
 {{- $targets := dict -}}
 {{- if $roots -}}
   {{- /* A disabled shell owns its whole directory, including any disabled hooks.
@@ -41,16 +34,25 @@
   {{- /* Render without tool opt-outs, keeping platform rules and template expansion.
          The outer apply holds the real state lock. Dump only needs a read-only view. */ -}}
   {{- $data := dict "chezmoi" (dict "os" .chezmoi.os) "disabledTools" (list) "skipPdfAssets" true "wholeFilesOnly" true -}}
-  {{- $targets = output .chezmoi.executable "--source" .chezmoi.config.sourceDir
+  {{- $rendered := output .chezmoi.executable "--source" .chezmoi.config.sourceDir
       "--destination" .chezmoi.destDir "--config" .chezmoi.configFile
       "--persistent-state" (joinPath .chezmoi.cacheDir "withdraw-preview.boltdb")
-      "--override-data" (toJson $data) "dump" "--include=files,symlinks" "--format=json" | fromJson -}}
+      "--override-data" (toJson $data) "dump" "--include=files,symlinks" "--format=json" | mustFromJson -}}
+  {{- range $path, $entry := $rendered -}}
+    {{- $_ := set $targets (replace "\\" "/" $path) $entry -}}
+  {{- end -}}
+  {{- /* A previous version may own files missing from today's source.
+         Only consider them within the disabled roots checked below. */ -}}
+  {{- range $path := keys $deployed -}}
+    {{- if and (not (hasKey $targets $path)) (includeTemplate ".chezmoitemplates/deployment/eligible" $path) -}}
+      {{- $_ := set $targets $path (dict "type" "file") -}}
+    {{- end -}}
+  {{- end -}}
 {{- end -}}
 {{- range $path, $versions := $retired -}}
   {{- $_ := set $targets $path (dict "type" "file" "retired" $versions) -}}
 {{- end -}}
-{{- range $name, $entry := $targets -}}
-  {{- $path := replace "\\" "/" $name -}}
+{{- range $path, $entry := $targets -}}
   {{- $root := "" -}}
   {{- range $roots -}}
     {{- if or (eq . $path) (hasPrefix (printf "%s/" .) $path) -}}
@@ -95,13 +97,13 @@
         {{- $source := printf "%s.tmpl" (regexReplaceAll "^\\." $path "dot_") -}}
         {{- $matches = eq $contents (includeTemplate $source $) -}}
       {{- else if and (not $matches) (eq $path ".config/fish/colors.fish") -}}
-        {{- $matches = eq $contents (includeTemplate "dot_config/fish/colors.fish.tmpl" (dict "disabledTools" (list "fzf"))) -}}
+        {{- $matches = eq $contents (includeTemplate "dot_config/fish/colors.fish.tmpl" (dict "disabledTools" (list "fzf") "pulse" $.pulse)) -}}
       {{- else if and (not $matches) (has $path (list ".config/fish/integrations.fish" ".config/zsh/integrations.zsh")) -}}
         {{- /* Rebuild the previous variant. Only a full byte match permits withdrawal. */ -}}
         {{- $header := first (splitList "\n" $contents) -}}
         {{- $off := splitList " " (trimPrefix "# Disabled integrations:" $header) -}}
         {{- $source := printf "dot_%s.tmpl" (trimPrefix "." $path) -}}
-        {{- $matches = eq $contents (includeTemplate $source (dict "disabledTools" $off)) -}}
+        {{- $matches = eq $contents (includeTemplate $source (dict "disabledTools" $off "pulse" $.pulse)) -}}
       {{- end -}}
       {{- if or $matches $oldHook -}}
         {{- $item := dict "root" $root "hash" (sha256sum $contents) -}}

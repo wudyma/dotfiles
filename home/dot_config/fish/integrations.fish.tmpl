@@ -1,5 +1,5 @@
 {{- $off := get . "disabledTools" | default list -}}
-{{ includeTemplate ".chezmoitemplates/shell-header" $off -}}
+{{ includeTemplate ".chezmoitemplates/shell/header" $off -}}
 {{ if not (has "git" $off) -}}
 alias g git
 alias gst 'git status'
@@ -41,7 +41,7 @@ end
 {{ if not (has "nvim" $off) -}}
 # Also cover editors started by a parent application.
 if not set -q NVIM_TERMDEFS; and test "$TERM_PROGRAM" = rex -o -n "$REX_BLOCK" -o "$TERM" = xterm-rex
-    set -gx NVIM_TERMDEFS '{{ include ".chezmoitemplates/nvim-rex.json" | trim }}'
+    set -gx NVIM_TERMDEFS '{{ include ".chezmoitemplates/shell/nvim-rex.json" | trim }}'
 end
 command -q nvim; and alias vim nvim
 {{ end -}}

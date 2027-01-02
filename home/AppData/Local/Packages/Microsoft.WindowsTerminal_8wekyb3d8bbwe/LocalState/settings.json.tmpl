@@ -1,5 +1,5 @@
-{{- $p := (include "dot_config/starship.toml" | fromToml).palettes.pulse -}}
-{{- $ansi := include ".chezmoitemplates/merino.json" | fromJson -}}
+{{- $p := .pulse -}}
+{{- $ansi := include ".chezmoitemplates/pulse/merino.json" | fromJson -}}
 {
     "$help": "https://aka.ms/terminal-documentation",
     "$schema": "https://aka.ms/terminal-profiles-schema",

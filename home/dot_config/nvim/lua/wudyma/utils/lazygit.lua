@@ -31,9 +31,8 @@ local nvim_server = 'nvim --server "$NVIM"'
 local focus_launch_pane = nvim_server
 	.. [[ --remote-send '<Cmd>lua require("wudyma.utils.lazygit").focus_origin()<CR>']]
 
---- Builds a lazygit `os.edit` / `os.editAtLine` command (fish syntax) that opens
---- the selected file in the pane lazygit was launched from rather than a new
---- tab. lazygit fills in `{{filename}}` (shell-quoted) and `{{line}}`.
+--- Open the selected file in the pane that launched lazygit.
+--- LazyGit fills in `{{filename}}` (shell-quoted) and `{{line}}`.
 --- @param opts? { at_line?: boolean } also jump to `{{line}}` after opening
 --- @return string
 function M.edit_command(opts)
@@ -52,10 +51,11 @@ function M.edit_command(opts)
 		inside_neovim[#inside_neovim + 1] = nvim_server .. ' --remote-send ":{{line}}<CR>"'
 	end
 
-	return ('begin; if test -z "$NVIM"; %s; else; %s; end; end'):format(
-		outside_neovim,
-		table.concat(inside_neovim, "; ")
-	)
+	-- LazyGit uses $SHELL, which can differ from Neovim's 'shell' option.
+	local command = vim.fs.basename(vim.env.SHELL or "") == "fish"
+		and 'begin; if test -z "$NVIM"; %s; else; %s; end; end'
+		or 'if test -z "$NVIM"; then %s; else %s; fi'
+	return command:format(outside_neovim, table.concat(inside_neovim, "; "))
 end
 
 return M

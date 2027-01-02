@@ -27,13 +27,14 @@ powershell = ["Documents/PowerShell"]
 windows-terminal = ["AppData/Local/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe"]
 codex = [".codex"]
 
-# Only toolPaths can be disabled. Commands are looked up without running them.
+# Only toolPaths can be disabled. Command names override the group name.
 [toolCommands]
 powershell = "pwsh"
 windows-terminal = "wt"
 remote-preview = "preview"
 
 [toolDependencies]
+git = ["git-lfs"]
 claude = ["jq"]
 delta = ["git"]
 ghq = ["git"]
