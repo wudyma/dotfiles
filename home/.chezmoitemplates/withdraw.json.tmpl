@@ -40,7 +40,7 @@
   {{- $roots = sortAlpha (uniq $roots) -}}
   {{- /* Render without tool opt-outs, keeping platform rules and template expansion.
          The outer apply holds the real state lock. Dump only needs a read-only view. */ -}}
-  {{- $data := dict "chezmoi" (dict "os" .chezmoi.os) "disabledTools" (list) "skipPdfAssets" true -}}
+  {{- $data := dict "chezmoi" (dict "os" .chezmoi.os) "disabledTools" (list) "skipPdfAssets" true "wholeFilesOnly" true -}}
   {{- $targets = output .chezmoi.executable "--source" .chezmoi.config.sourceDir
       "--destination" .chezmoi.destDir "--config" .chezmoi.configFile
       "--persistent-state" (joinPath .chezmoi.cacheDir "withdraw-preview.boltdb")

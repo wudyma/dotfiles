@@ -21,6 +21,7 @@ bat = [".config/bat", "AppData/Roaming/bat"]
 eza = [".config/eza", "AppData/Roaming/eza"]
 yazi = [".config/yazi", "AppData/Roaming/yazi"]
 claude = [".claude"]
+dsh-tui = [".dsh-tui"]
 pi = [".pi"]
 powershell = ["Documents/PowerShell"]
 windows-terminal = ["AppData/Local/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe"]
@@ -42,6 +43,7 @@ yazi = ["nvim"]
 
 [toolIntegrations]
 delta = "git, lazygit, cm diff"
+dsh-tui = "Pulse theme, zero page margins"
 fzf = "shell key bindings, ghq picker"
 ghq = "git, shell project picker"
 pi = "Pulse theme"

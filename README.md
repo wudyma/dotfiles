@@ -515,9 +515,10 @@ The fzf defaults respect local `FZF_DEFAULT_OPTS`, `FZF_DEFAULT_OPTS_FILE` and
 | Codex | Run `/theme` and choose Pulse for fenced code and diffs. |
 | Claude Code | macOS and Linux select Pulse in `settings.json`. On Windows, choose Pulse in `/theme` or use the settings below. |
 | Pi | Open `/settings` and choose **Pulse** under **Theme**. Try it for one session with `pi --use-theme Pulse`. |
+| dsh-tui | Run `/theme pulse` to switch immediately and `/theme status` to check the active theme. |
 
-The `codex` and `pi` groups each ship only a theme. Rex preferences, theme
-selections in Codex and Pi, and login data stay local. If you use a custom
+The `codex` and `pi` groups each ship only a theme. Rex preferences,
+theme selections in these clients and login data stay local. If you use a custom
 agent directory, copy the corresponding theme to its `themes` subdirectory.
 Before opting out, select a built-in theme in the client.
 
@@ -525,6 +526,20 @@ Pi reads its [native theme](home/private_dot_pi/agent/themes/Pulse.json.tmpl)
 from `~/.pi/agent/themes/Pulse.json`. It uses the Pulse palette for the editor,
 Markdown, code, tool output, diffs and HTML exports. Pi saves your selection
 in `~/.pi/agent/settings.json` alongside your local model preferences.
+
+dsh-tui reads its [Pulse theme](home/private_dot_dsh-tui/themes/pulse.json.tmpl)
+from `~/.dsh-tui/themes/pulse.json`. Its syntax and diff text colors follow
+Codex Pulse. Colored dots distinguish tools, and light blue marks user labels.
+The cyan caret applies to image focus and the fallback caret drawn by dsh-tui.
+Ordinary input uses the native terminal cursor. `DSH_TUI_THEME` takes precedence
+over the selection saved in `~/.dsh-tui/theme.json`.
+
+The `dsh-tui` group also sets `values.pageMargin` to `none` in
+`~/.dsh-tui/settings.json` so chat and input use the full terminal area.
+The [settings template](home/private_dot_dsh-tui/modify_private_settings.json)
+preserves other preferences. Disabling the group leaves this shared file
+in place. You can then change the margin in `/settings` without chezmoi
+reapplying it.
 
 Claude Code's [status line](home/private_dot_claude/statusline.jq.tmpl) uses
 the Pulse palette and the same field order as the local Codex footer. It
@@ -566,13 +581,18 @@ Pulse uses forward slashes for display and abbreviates the default ghq prefix
 `~/repos/github.com/`. Other hosts keep their domain within the directory
 depth limit.
 
-Choose the shell cursor in Rex. Fish, Zsh and the Starship prompts leave it
-alone. Inside Neovim, Pulse uses a steady block for Normal and Visual, a
-blinking bar for Insert and the command line, and an underline for Replace.
-Rex restores the original shape when Neovim leaves the alternate screen.
-For Neovim 0.13+, the shell integrations use `NVIM_TERMDEFS` to save and
-restore blinking (DEC mode 12) around that screen switch. An existing
-`NVIM_TERMDEFS` takes precedence. Open a fresh Rex block after updating.
+Choose the shell cursor in Rex under **Settings → Terminal → Cursor**.
+Leave **Force style** off so applications can change shape while running.
+Rex restores the previous shape when an application leaves the alternate
+screen. Fish, Zsh and the PowerShell Pulse transient prompt save and restore
+blink and visibility (DEC modes 12 and 25) for commands in a direct Rex
+terminal. They never force a shape. An app that changes the shape on the
+main screen must restore it itself.
+
+Neovim uses a steady block for Normal and Visual, a blinking bar for Insert
+and the command line, and an underline for Replace. For Neovim 0.13+,
+`NVIM_TERMDEFS` also preserves blinking when another app launches the editor.
+An existing `NVIM_TERMDEFS` takes precedence. Open a fresh Rex block after updating.
 
 [Fish](home/dot_config/fish/pulse.fish), [Zsh](home/dot_config/zsh/integrations.zsh.tmpl)
 and [PowerShell](home/Documents/PowerShell/Pulse.ps1) show `◇` locally, including
@@ -610,9 +630,9 @@ An explicit custom `STARSHIP_CONFIG` bypasses the Pulse hooks.
 - Below 20 rows or after leaving an interactive tool such as Neovim, Lazygit,
   Codex or Claude Code, Fish skips the extra blank line.
 - The wide and medium prompts show command durations from 5 seconds and keep
-  the 45-second notification threshold. Interactive sessions including `c` and
-  `claude-yolo` skip timing. Batch commands such as `c -p`, `claude --print`
-  and `codex exec` keep it.
+  the 45-second notification threshold. Interactive sessions including `c`,
+  `claude-yolo`, `pi`, `dsh-tui` and `dst` skip timing. Batch commands such as
+  `c -p`, `pi --print`, `dsh-tui run` and `codex exec` keep it.
 - Set `STARSHIP_CONFIG` before starting Fish to use a different theme and
   bypass the Pulse hooks.
 

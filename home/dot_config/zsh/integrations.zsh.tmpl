@@ -16,6 +16,23 @@ fi
 {{ if not (has "bat" $off) -}}
 (( $+commands[bat] )) && alias cat=bat
 {{ end -}}
+# Rex restores the shape. Preserve blink and visibility across foreground commands.
+if [[ -t 1 && ( $TERM_PROGRAM == rex || -n $REX_BLOCK || $TERM == xterm-rex ) &&
+      -z $TMUX$STY$ZELLIJ$NVIM && $TERM != (screen|tmux)* ]]; then
+    autoload -Uz add-zsh-hook
+    _rex_cursor_save() {
+        typeset -g _rex_cursor_saved=1
+        printf '\e[?12;25s'
+    }
+    _rex_cursor_restore() {
+        if (( _rex_cursor_saved )); then
+            unset _rex_cursor_saved
+            printf '\e[?12;25r'
+        fi
+    }
+    add-zsh-hook preexec _rex_cursor_save
+    add-zsh-hook precmd _rex_cursor_restore
+fi
 {{ if not (has "nvim" $off) -}}
 if [[ -z ${NVIM_TERMDEFS+x} && ( $TERM_PROGRAM == rex || -n $REX_BLOCK || $TERM == xterm-rex ) ]]; then
     export NVIM_TERMDEFS='{{ include ".chezmoitemplates/nvim-rex.json" | trim }}'

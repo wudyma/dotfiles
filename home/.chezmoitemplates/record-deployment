@@ -3,7 +3,8 @@
 {{- $previous := includeTemplate ".chezmoitemplates/deployed" . -}}
 {{- if $previous -}}
   {{- $hashes := $previous | mustFromJson -}}
-  {{- $data := dict "chezmoi" (dict "os" .chezmoi.os) "disabledTools" (get . "disabledTools" | default list) "skipPdfAssets" true -}}
+  {{- $data := dict "chezmoi" (dict "os" .chezmoi.os) "disabledTools" (get . "disabledTools" | default list)
+        "skipPdfAssets" true "wholeFilesOnly" true -}}
   {{- $targets := output .chezmoi.executable "--source" .chezmoi.config.sourceDir
       "--destination" .chezmoi.destDir "--config" .chezmoi.configFile
       "--persistent-state" (joinPath .chezmoi.cacheDir "withdraw-preview.boltdb")

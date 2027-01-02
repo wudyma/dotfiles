@@ -2,7 +2,8 @@
 {{- $disabled := get . "disabledTools" | default list -}}
 {{- $os := .chezmoi.os -}}
 {{- /* Only inspect file names. Listing tools must never download PDF.js. */ -}}
-{{- $data := dict "chezmoi" (dict "os" $os) "disabledTools" (list) "skipPdfAssets" true -}}
+{{- $data := dict "chezmoi" (dict "os" $os) "disabledTools" (list) "skipPdfAssets" true
+      "wholeFilesOnly" (has "dsh-tui" $disabled) -}}
 {{- $entries := output .chezmoi.executable "--source" .chezmoi.config.sourceDir
     "--destination" .chezmoi.destDir "--config" .chezmoi.configFile
     "--override-data" (toJson $data) "managed" "--include=files,symlinks" "--path-style=all" "--format=json" | fromJson -}}

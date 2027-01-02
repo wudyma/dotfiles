@@ -322,13 +322,14 @@ $dotfilesDisabled = @('git','bat','eza','nvim','claude','starship')
         Assert (!(Test-PulseRemoteSession)) 'TERM_PROGRAM alone marked local Rex remote'
         $env:TERM_PROGRAM = 'Windows_Terminal'
         Assert (!(Test-PulseRemoteSession)) 'ordinary terminal marked remote'
-        foreach ($line in 'nvim app.py','cmg','codex','claude','c','claude-yolo','yazi') {
+        foreach ($line in 'nvim app.py','cmg','codex','claude','c','claude-yolo','yazi','pi','dsh-tui.exe','dst') {
             Update-PulseLayout $line 100 30
             Assert (!$env:PULSE_GAP -and $env:STARSHIP_CONFIG -eq $PulseSession) "timed $line"
             Update-PulseLayout $line 72 30
             Assert (!$env:PULSE_GAP -and $env:STARSHIP_CONFIG -eq $PulseMediumSession) "timed medium $line"
         }
-        foreach ($line in 'codex exec test','claude -p test','c --print test','claude-yolo -p test','uv run pytest','nvim --headless') {
+        foreach ($line in 'codex exec test','claude -p test','c --print test','claude-yolo -p test','uv run pytest','nvim --headless',
+                          'dsh-tui run test','dst.exe -p test','dst cli','pi --print test') {
             Update-PulseLayout $line 100 30
             Assert ($env:PULSE_GAP -eq "`n" -and $env:STARSHIP_CONFIG -eq $PulseDefault) "skipped $line"
             Update-PulseLayout $line 99 30

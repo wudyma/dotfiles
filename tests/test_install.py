@@ -188,6 +188,7 @@ class InstallerTests(unittest.TestCase):
                 self.assertNotIn(".config/zsh", paths)
         self.assertIn(["ghq", "enabled", ".config/ghq"], rows)
         self.assertIn(["pi", "enabled", ".pi"], rows)
+        self.assertIn(["dsh-tui", "enabled", ".dsh-tui"], rows)
         self.assertNotIn("zed", output)  # old disabledTools entries still work
         self.assertNotIn("rex", tools)
         self.assertNotIn("project-env", output)
@@ -233,7 +234,7 @@ class InstallerTests(unittest.TestCase):
         def read(name):
             return (self.user_dir / name).read_text()
 
-        paths = [".gitconfig.delta", ".pi/agent/themes/Pulse.json",
+        paths = [".gitconfig.delta", ".pi/agent/themes/Pulse.json", ".dsh-tui/themes/pulse.json",
                  ".config/fish/vendor/fzf", ".config/fish/fzf.fish", ".config/ghq/pick",
                  ".config/fish/zoxide.fish", ".config/zsh/fzf.zsh", ".config/zsh/zoxide.zsh",
                  ".local/bin/preview", ".local/bin/pls", ".local/bin/ropen", ".agents/skills/remote-preview"]
@@ -241,9 +242,27 @@ class InstallerTests(unittest.TestCase):
         pi_settings.parent.mkdir(parents=True)
         local = '{"theme":"system","defaultModel":"local-model"}\n'
         pi_settings.write_text(local)
+        dsh_pref = self.user_dir / ".dsh-tui/theme.json"
+        dsh_pref.parent.mkdir(parents=True)
+        dsh_pref.write_text('{"theme":"dark"}')
+        settings = self.user_dir / ".dsh-tui/settings.json"
+        prefs = {"version": 1, "values": {"lang": "zh", "pageMargin": "normal", "statusBar": {"cost": False}},
+                 "imported": {"from": "local", "at": 123}}
+        settings.write_text(json.dumps(prefs))
         apply([])
+        prefs["values"]["pageMargin"] = "none"
+        self.assertEqual(json.loads(settings.read_text()), prefs)
+        self.assertNotIn(".dsh-tui/settings.json", json.loads(read(".local/state/chezmoi/dotfiles-sha256.json")))
         self.assertTrue(all((self.user_dir / p).exists() for p in paths))
-        apply(["delta", "fzf", "zoxide", "remote-preview", "ropen", "pi"])
+        apply(["delta", "fzf", "zoxide", "remote-preview", "ropen", "pi", "dsh-tui"])
+        self.assertEqual(dsh_pref.read_text(), '{"theme":"dark"}')
+        self.assertEqual(json.loads(settings.read_text()), prefs)
+        check = subprocess.check_output(["chezmoi", "--source", str(self.repo), "execute-template",
+                                         '{{ template "tools" (set . "toolsMode" "check") }}'],
+                                        env=self.env, text=True, cwd=self.root)
+        self.assertNotIn("remaining .dsh-tui", check)
+        prefs["values"]["lang"] = "en"
+        settings.write_text(json.dumps(prefs))
         self.assertEqual(pi_settings.read_text(), local)
         self.assertFalse((self.user_dir / ".config/fish/vendor").exists())
         for path in paths:
@@ -267,6 +286,8 @@ class InstallerTests(unittest.TestCase):
         apply([])
         self.assertTrue(all((self.user_dir / p).exists() for p in paths))
         self.assertEqual(pi_settings.read_text(), local)
+        self.assertEqual(dsh_pref.read_text(), '{"theme":"dark"}')
+        self.assertEqual(settings.read_text(), json.dumps(prefs))
 
     @unittest.skipUnless(sys.platform == "linux" and shutil.which("chezmoi"), "Linux and chezmoi only")
     def test_sequential_withdrawal_uses_last_verified_content(self):

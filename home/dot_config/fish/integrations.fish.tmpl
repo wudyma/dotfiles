@@ -23,8 +23,23 @@ end
 {{ if not (has "bat" $off) -}}
 type -q bat; and alias cat bat
 {{ end -}}
+# Rex restores the shape on alternate-screen exit. Preserve blink and visibility
+# around foreground commands without choosing a cursor shape for the shell.
+if isatty stdout; and test "$TERM_PROGRAM" = rex -o -n "$REX_BLOCK" -o "$TERM" = xterm-rex
+    if test -z "$TMUX$STY$ZELLIJ$NVIM"; and not string match -qr '^(screen|tmux)' -- "$TERM"
+        function __rex_cursor_save --on-event fish_preexec
+            set -g __rex_cursor_saved 1
+            printf '\e[?12;25s'
+        end
+        function __rex_cursor_restore --on-event fish_postexec
+            set -q __rex_cursor_saved; or return
+            set -eg __rex_cursor_saved
+            printf '\e[?12;25r'
+        end
+    end
+end
 {{ if not (has "nvim" $off) -}}
-# Rex restores the shape on screen exit. Save and restore blink (DEC mode 12) separately.
+# Also cover editors started by a parent application.
 if not set -q NVIM_TERMDEFS; and test "$TERM_PROGRAM" = rex -o -n "$REX_BLOCK" -o "$TERM" = xterm-rex
     set -gx NVIM_TERMDEFS '{{ include ".chezmoitemplates/nvim-rex.json" | trim }}'
 end

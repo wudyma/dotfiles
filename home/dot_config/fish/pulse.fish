@@ -29,8 +29,8 @@ function __pulse_postexec --on-event fish_postexec
     set -g __pulse_duration "$CMD_DURATION"
     set -g __pulse_after_job 1
     set -l cmd (string trim -- "$argv[1]")
-    if string match -qr '^(nvim|vim|vi|lazygit|cmg|yazi|codex|c|claude|claude-yolo)(\s|$)' -- "$cmd"
-        if not string match -qr '^(codex\s+(exec|e|review)|(c|claude|claude-yolo)\s+(-p|--print)|nvim\s+--headless)(\s|$)' -- "$cmd"
+    if string match -qr '^(nvim|vim|vi|lazygit|cmg|yazi|codex|c|claude|claude-yolo|pi|dsh-tui|dst)(\s|$)' -- "$cmd"
+        if not string match -qr '^(codex\s+(exec|e|review)|(c|claude|claude-yolo|pi)\s+(-p|--print)|(dsh-tui|dst)\s+(run|cli|-p)|nvim\s+--headless)(\s|$)' -- "$cmd"
             set -g __pulse_duration 0
             set -g __pulse_after_job 0
         end

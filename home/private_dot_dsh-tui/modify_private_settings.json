@@ -1,0 +1,12 @@
+{{/* chezmoi:modify-template */}}
+{{- $doc := .chezmoi.stdin | default "{}" | mustFromJson -}}
+{{- if not (kindIs "map" $doc) }}{{ fail "Expected an object in .dsh-tui/settings.json" }}{{ end -}}
+{{- if not (hasKey $doc "values") }}{{ $_ := set $doc "values" dict }}{{ end -}}
+{{- if not (kindIs "map" $doc.values) }}{{ fail "Expected an object in .dsh-tui/settings.json values" }}{{ end -}}
+{{- if eq (get $doc.values "pageMargin") "none" -}}
+  {{- .chezmoi.stdin -}}
+{{- else -}}
+  {{- if not (hasKey $doc "version") }}{{ $_ := set $doc "version" 1 }}{{ end -}}
+  {{- $_ := set $doc.values "pageMargin" "none" -}}
+  {{- $doc | toPrettyJson | trim }}{{ "\n" -}}
+{{- end -}}

@@ -80,15 +80,17 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual(scheme['cursorColor'], palette['signal'])
             self.assertEqual(scheme['selectionBackground'], '#1C354B')
             syntax = (roaming / 'bat/themes/Pulse.tmTheme').read_bytes()
-            self.assertEqual(plistlib.loads(syntax)['name'], 'Pulse')
-            self.assertEqual(plistlib.loads(syntax)['settings'][0]['settings']['gutterForeground'], palette['gutter'])
+            codex = plistlib.loads((home / '.codex/themes/Pulse.tmTheme').read_bytes())
+            editor = codex['settings'][0]['settings']
+            self.assertEqual(codex['name'], 'Pulse')
+            self.assertEqual(editor['gutterForeground'], palette['gutter'])
             self.assertEqual(syntax, (home / '.codex/themes/Pulse.tmTheme').read_bytes())
             self.assertEqual(syntax, (roaming / 'yazi/config/Pulse.tmTheme').read_bytes())
             yazi = tomllib.loads((roaming / 'yazi/config/theme.toml').read_text())
             self.assertEqual(yazi['mgr']['syntect_theme'], '~/AppData/Roaming/yazi/config/Pulse.tmTheme')
             claude = json.loads((home / '.claude/themes/pulse.json').read_text())['overrides']
             self.assertTrue((home / '.claude/statusline.jq').is_file())
-            self.assertEqual(claude['claude'], plistlib.loads(syntax)['settings'][0]['settings']['caret'])
+            self.assertEqual(claude['claude'], editor['caret'])
             self.assertEqual(claude['rate_limit_fill'], palette['signal'])
             self.assertEqual(claude['briefLabelYou'], palette['path'])
             self.assertTrue(set(claude.values()) <= set(palette.values()))
@@ -112,6 +114,36 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual({k: palette[v] for k, v in pi['export'].items()},
                              {'pageBg': palette['surface'], 'cardBg': palette['panel'], 'infoBg': palette['chip']})
             self.assertFalse((home / '.pi/agent/settings.json').exists())
+            dsh = json.loads((home / '.dsh-tui/themes/pulse.json').read_text())
+            self.assertEqual((dsh['name'], dsh['displayName'], dsh['base']), ('pulse', 'Pulse', 'dark'))
+            theme = dsh['colors']
+            self.assertTrue(set(theme.values()) <= set(palette.values()))
+            self.assertEqual(theme['cursor'], editor['caret'])
+            self.assertEqual(theme['userPromptLabel'], palette['path'])
+            self.assertEqual(theme['subtle'], palette['comment'])
+            self.assertEqual(theme['accent'], editor['caret'])
+            self.assertEqual(theme['promptBorder'], editor['gutterForeground'])
+            self.assertEqual(theme['selectionBg'], editor['selection'])
+            self.assertEqual(theme['inputBackground'], editor['lineHighlight'])
+            for key in ('text', 'toolNameMutate', 'toolNameExec'):
+                self.assertEqual(theme[key], editor['foreground'], key)
+            for key in ('permission', 'userMessageBackground', 'diffAdded', 'diffRemoved'):
+                self.assertEqual(theme[key], claude[key], key)
+            # Split diffs paint the changed word as text over the dimmed row.
+            scopes = {scope: item['settings']['foreground'] for item in codex['settings'][1:]
+                      for scope in item['scope'].split(', ')}
+            for key, scope in [('diffAdded', 'markup.inserted'), ('diffRemoved', 'markup.deleted')]:
+                self.assertEqual(theme[key + 'Word'], scopes[scope])
+                self.assertEqual(theme[key + 'Dimmed'], theme[key])
+            for token, scope in [('Comment', 'comment'), ('Keyword', 'keyword'), ('String', 'string'),
+                                 ('Function', 'entity.name.function'), ('Type', 'entity.name.type'),
+                                 ('Variable', 'variable'), ('Operator', 'keyword.operator'),
+                                 ('Punctuation', 'punctuation'), ('Number', 'constant.numeric'),
+                                 ('Constant', 'constant.other.symbol')]:
+                self.assertEqual(theme['syntax' + token], scopes[scope], token)
+            self.assertFalse((home / '.dsh-tui/theme.json').exists())
+            self.assertEqual(json.loads((home / '.dsh-tui/settings.json').read_text()),
+                             {'version': 1, 'values': {'pageMargin': 'none'}})
             self.assertEqual(yazi['indicator']['current']['bg'], palette['selection'])
             self.assertEqual(yazi['mode']['normal_main']['fg'], palette['signal'])
             tabs = yazi['tabs']
@@ -137,8 +169,10 @@ class ConfigTests(unittest.TestCase):
                     self.assertEqual(layout['directory']['truncation_symbol'], '')
                     self.assertEqual(layout['git_branch']['truncation_length'], 12)
                     self.assertEqual(layout['git_branch']['format'], base['git_branch']['format'])
-            managed = chezmoi('managed', disabled=['powershell', 'starship', 'windows-terminal', 'codex', 'pi'])
-            for name in ('Pulse.ps1', 'pulse-medium', 'pulse-session.toml', 'WindowsTerminal_', '.codex', '.pi/agent'):
+            managed = chezmoi('managed', disabled=['powershell', 'starship', 'windows-terminal',
+                                                   'codex', 'pi', 'dsh-tui'])
+            for name in ('Pulse.ps1', 'pulse-medium', 'pulse-session.toml', 'WindowsTerminal_',
+                         '.codex', '.pi/agent', '.dsh-tui'):
                 self.assertNotIn(name, managed)
 
             integrations = home / 'Documents/PowerShell/Integrations.ps1'
@@ -156,6 +190,7 @@ class ConfigTests(unittest.TestCase):
             self.assertNotIn('', lines)
             recorded = json.loads('\n'.join(lines))
             self.assertIn('Documents/PowerShell/Integrations.ps1', recorded)
+            self.assertNotIn('.dsh-tui/settings.json', recorded)
             self.assertNotIn('Documents/PowerShell/Project.ps1', recorded)
             self.assertNotIn('.config/starship.toml', recorded)
 
@@ -414,13 +449,14 @@ class ConfigTests(unittest.TestCase):
             self.assertTrue(left.startswith('◆ '), left)
             self.assertIn(host, left)  # Starship may insert the SSH username before @host.
             del env['SSH_TTY']
-            for command in ('nvim app.py', 'codex', 'claude', 'c', 'claude-yolo', 'cmg'):
+            for command in ('nvim app.py', 'codex', 'claude', 'c', 'claude-yolo', 'cmg', 'dsh-tui', 'dst', 'pi'):
                 left, _, _ = render(command, platform='Darwin')
                 self.assertTrue(left.startswith('◇ ~'), left)
                 self.assertNotIn('12s', left)
                 self.assertNotIn(host, left)
             env['PULSE_REX_REMOTE'] = '1'
-            for command in ('c -p test', 'claude --print test', 'claude-yolo -p test'):
+            for command in ('c -p test', 'claude --print test', 'claude-yolo -p test',
+                            'dsh-tui run test', 'dst -p test', 'dst cli', 'pi --print test'):
                 left, right, _ = render(command, cols=80)
                 self.assertTrue(left.startswith('\n◆ ' + host), left)
                 self.assertIn('×1', left)

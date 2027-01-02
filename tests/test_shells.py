@@ -202,38 +202,50 @@ class ShellTests(unittest.TestCase):
                 self.run_shell(shell, code, interactive=True)
                 self.assertFalse(self.marker.exists())
 
-    @unittest.skipUnless(os.name == 'posix' and shutil.which('fish'), 'requires a Unix Fish terminal')
-    def test_fish_leaves_rex_cursor_unchanged(self):
+    @unittest.skipUnless(os.name == 'posix', 'requires a Unix terminal')
+    def test_rex_cursor_handoff(self):
         import pty
 
         for name in ('starship', 'zoxide'):
             (self.bin / name).unlink()
-        code = r'''
-            source "$XDG_CONFIG_HOME/fish/config.fish"
-            emit fish_preexec nvim
-            emit fish_postexec nvim
-            emit fish_focus_in
-            printf 'END'
-        '''
-        for term, program, block in (
-            ('xterm-rex', '', ''),
-            ('xterm-256color', 'rex', ''),
-            ('xterm-256color', '', 'test'),
+        self.render_integrations(['nvim', 'starship'])
+        for name in ('TMUX', 'STY', 'ZELLIJ', 'NVIM'):
+            self.env.pop(name, None)
+        for shell, flags, startup, events in (
+            ('fish', '--no-config', '$XDG_CONFIG_HOME/fish/config.fish',
+             'emit fish_postexec; emit fish_preexec dst; printf APP; emit fish_postexec dst; emit fish_focus_in'),
+            ('zsh', '-f', '$ZDOTDIR/.zshrc',
+             'for hook in $precmd_functions; do $hook; done; '
+             'for hook in $preexec_functions; do $hook dst; done; printf APP; '
+             'for hook in $precmd_functions; do $hook; done'),
         ):
-            with self.subTest(term=term, program=program, block=block):
-                master, slave = pty.openpty()
-                try:
-                    result = subprocess.run([shutil.which('fish'), '--no-config', '-i', '-c', code],
-                                            env=dict(self.env, TERM=term, TERM_PROGRAM=program, REX_BLOCK=block),
-                                            stdout=slave, stderr=subprocess.PIPE, timeout=8)
-                    self.assertEqual(result.returncode, 0, result.stderr)
-                    os.set_blocking(master, False)
-                    output = os.read(master, 4096)
-                    self.assertIn(b'END', output)
-                    self.assertNotRegex(output + result.stderr, rb'\x1b(?:\[\d* q|\[\?12[hl]|\]1?12\b)')
-                finally:
-                    os.close(slave)
-                    os.close(master)
+            if not shutil.which(shell):
+                self.skipTest(f'{shell} is not installed')
+            code = f'source "{startup}"; printf START; {events}; printf END'
+            for term, program, block, enabled in (
+                ('xterm-rex', '', '', True),
+                ('xterm-256color', 'rex', '', True),
+                ('xterm-256color', '', 'test', True),
+                ('xterm-256color', '', '', False),
+                ('tmux-256color', 'rex', 'test', False),
+            ):
+                with self.subTest(shell=shell, term=term, program=program, block=block):
+                    env = dict(self.env, TERM=term, TERM_PROGRAM=program, REX_BLOCK=block)
+                    master, slave = pty.openpty()
+                    try:
+                        result = subprocess.run([shutil.which(shell), flags, '-i', '-c', code], env=env,
+                                                stdout=slave, stderr=subprocess.PIPE, timeout=8)
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        os.set_blocking(master, False)
+                        output = os.read(master, 4096)
+                        expected = b'\x1b[?12;25sAPP\x1b[?12;25r' if enabled else b'APP'
+                        self.assertIn(b'START' + expected + b'END', output)
+                        self.assertNotRegex(output + result.stderr, rb'\x1b(?:\[\d* q|\[\?12[hl]|\]1?12\b)')
+                    finally:
+                        os.close(slave)
+                        os.close(master)
+            with patch.dict(self.env, TERM='xterm-rex'):
+                self.assertIn('STARTAPPEND', self.run_shell(shell, code, interactive=True).stdout)
 
     def test_rex_neovim_saves_blink_around_alternate_screen(self):
         for name in ('starship', 'zoxide'):

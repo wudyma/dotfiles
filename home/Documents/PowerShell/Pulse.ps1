@@ -51,10 +51,15 @@ function Test-PulseRemoteSession {
 }
 
 $env:PULSE_HOST = if (Test-PulseRemoteSession) { '◆' } else { $null }
+# Pair the transient prompt on Enter with the next prompt. Let Rex choose the shape.
+$script:PulseCursorSaved = $false
+$PulseRexCursor = ($env:TERM_PROGRAM -eq 'rex' -or $env:REX_BLOCK -or $env:TERM -eq 'xterm-rex') -and
+    !$env:TMUX -and !$env:STY -and !$env:ZELLIJ -and !$env:NVIM -and $env:TERM -notmatch '^(screen|tmux)' -and
+    $Host.UI.SupportsVirtualTerminal -and ![Console]::IsOutputRedirected
 
 function Update-PulseLayout([string]$CommandLine, [int]$Columns, [int]$Rows) {
-    $interactive = $CommandLine -match '^\s*(nvim|vi|vim|lazygit|cmg|yazi|claude|claude-yolo|c|codex)(\.exe)?(\s|$)' -and
-        $CommandLine -notmatch '^\s*(codex(\.exe)?\s+(exec|e|review)|(c|claude|claude-yolo)(\.exe)?\s+(-p|--print)|nvim(\.exe)?\s+--headless)(\s|$)'
+    $interactive = $CommandLine -match '^\s*(nvim|vi|vim|lazygit|cmg|yazi|claude|claude-yolo|c|codex|pi|dsh-tui|dst)(\.exe)?(\s|$)' -and
+        $CommandLine -notmatch '^\s*(codex(\.exe)?\s+(exec|e|review)|(c|claude|claude-yolo|pi)(\.exe)?\s+(-p|--print)|(dsh-tui|dst)(\.exe)?\s+(run|cli|-p)|nvim(\.exe)?\s+--headless)(\s|$)'
     $env:PULSE_GAP = if ($CommandLine -and !$interactive -and $Rows -ge 20) { "`n" } else { $null }
     $medium = if ($interactive) { $PulseMediumSession } else { $PulseMedium }
     $env:STARSHIP_CONFIG = if ($Columns -gt 0 -and $Columns -lt 72 -and [IO.File]::Exists($PulseNarrow)) {
@@ -69,11 +74,19 @@ function Update-PulseLayout([string]$CommandLine, [int]$Columns, [int]$Rows) {
 }
 
 function Invoke-Starship-PreCommand {
+    if ($script:PulseCursorSaved) {
+        $script:PulseCursorSaved = $false
+        [Console]::Write("`e[?12;25r")
+    }
     $size = $Host.UI.RawUI.WindowSize
     Update-PulseLayout (Get-History -Count 1).CommandLine $size.Width $size.Height
 }
 
 function Invoke-Starship-TransientFunction {
+    if ($PulseRexCursor) {
+        $script:PulseCursorSaved = $true
+        [Console]::Write("`e[?12;25s")
+    }
     $leaf = if ($PWD.Path -eq $HOME) { '~' } else { Split-Path -Leaf $PWD.Path }
     $prefix = if ($env:PULSE_HOST) { '@' + [Environment]::MachineName.Split('.')[0] + ' ' }
     "$PulseHistoryColor$prefix$leaf ${PulseLineColor}› `e[0m"

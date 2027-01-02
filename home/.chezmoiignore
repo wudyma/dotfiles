@@ -7,6 +7,11 @@
 {{ end }}
 {{ end }}
 
+{{ if get . "wholeFilesOnly" }}
+# Only pageMargin belongs to dotfiles. Never hash or withdraw the user's settings.
+.dsh-tui/settings.json
+{{ end }}
+
 {{ if eq .chezmoi.os "windows" }}
 # Only manage the fallback launcher on machines where the installer selected it.
 {{ if not (lstat (joinPath .chezmoi.destDir "AppData/Local/dotfiles/bin/codex-winget.cmd")) }}
