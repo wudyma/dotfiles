@@ -30,7 +30,7 @@ directory in Fish, Zsh and PowerShell after applying the shell configuration.
 | Command | Action |
 | --- | --- |
 | `cm fonts` | Verify both user font files offline and check for old static faces. On Windows, check the user registry entries too. |
-| `cm fonts --check` | Also compare the repository pin with the latest GitHub release using the authenticated `gh` CLI. |
+| `cm fonts --check` | Compare the pin with the latest public release using [chezmoi](https://www.chezmoi.io/reference/templates/github-functions/gitHubLatestRelease/). No GitHub CLI or login required. |
 | `cm fonts --update` | Install or repair the version pinned in the local checkout. Reopen Rex after an upgrade. |
 
 The local version appears only when both files match the pinned SHA-256

@@ -78,8 +78,7 @@
   {{- end -}}
 {{- end -}}
 {{- if eq $mode "check" -}}
-  {{- if not (lookPath "gh") }}{{ fail "cm fonts --check requires the GitHub CLI (gh)" }}{{ end -}}
-  {{- $tag := output "gh" "release" "view" "--repo" "github.com/subframe7536/maple-font" "--json" "tagName" "--jq" ".tagName" | trim -}}
+  {{- $tag := (gitHubLatestRelease "subframe7536/maple-font").TagName | toString | trim -}}
   {{- if not (regexMatch "^v?[0-9]+([.][0-9]+){1,2}$" $tag) }}{{ fail "Unexpected Maple Mono release tag" }}{{ end -}}
   {{- $comparison := "matches pin" -}}
   {{- if semverCompare (printf ">%s" $spec.version) $tag -}}

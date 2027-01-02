@@ -76,24 +76,30 @@ class FontTests(InstallerFixture):
         self.assertIn("8.9 · verified", self.status("windows"))
 
     def test_only_explicit_check_queries_github(self):
-        log = self.root / "requests"
-        self.env["REQUESTS"] = str(log)
-        gh = self.bin / "gh"
-        gh.write_text('#!/bin/sh\necho "$*" >> "$REQUESTS"\necho "$TAG"\nexit "${CODE:-0}"\n')
-        gh.chmod(0o755)
+        # No gh executable or credentials. Keep the real request local and offline.
+        self.env.update(PATH=str(self.bin), HTTPS_PROXY="http://127.0.0.1:0", NO_PROXY="", no_proxy="")
+        for key in ("CHEZMOI_GITHUB_ACCESS_TOKEN", "CHEZMOI_GITHUB_TOKEN", "GITHUB_ACCESS_TOKEN", "GITHUB_TOKEN"):
+            self.env.pop(key, None)
         self.status()
         self.inventory(platform="linux")
-        self.assertFalse(log.exists())
+        query = '{{ template "fonts" (set . "fontsMode" "check") }}'
+        result = self.cm("execute-template", query, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("api.github.com/repos/subframe7536/maple-font/releases/latest", result.stderr)
+        self.assertEqual(json.loads(self.manifest.read_text()), self.spec)
+
+    def test_release_comparison_without_gh(self):
+        # Substitute the GitHub response only in the temporary copy of the template.
+        template = self.repo / "home/.chezmoitemplates/fonts"
+        lookup = 'gitHubLatestRelease "subframe7536/maple-font"'
+        self.assertIn(lookup, template.read_text())
+        template.write_text(template.read_text().replace(lookup, 'dict "TagName" (env "TAG")'))
+        self.env["PATH"] = str(self.bin)
         query = '{{ template "fonts" (set . "fontsMode" "check") }}'
         for tag, expected in [("v8.10", "newer than pin"), ("v8.9.0", "matches pin"), ("v8.8", "older than pin")]:
             self.env["TAG"] = tag
             result = self.cm("execute-template", query)
             self.assertIn(tag + " · " + expected, result.stdout)
-        self.assertEqual(log.read_text().splitlines(), [
-            "release view --repo github.com/subframe7536/maple-font --json tagName --jq .tagName"
-        ] * 3)
         self.env["TAG"] = "unexpected"
-        self.assertNotEqual(self.cm("execute-template", query, check=False).returncode, 0)
-        self.env.update(TAG="v8.10", CODE="1")
         self.assertNotEqual(self.cm("execute-template", query, check=False).returncode, 0)
         self.assertEqual(json.loads(self.manifest.read_text()), self.spec)
